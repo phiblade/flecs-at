@@ -12,8 +12,8 @@ structure Velocity:
     x: CFloat
     y: CFloat
 
-position: flecs.Component := {"Position", sizeof(Position), alignof(Position)}
-velocity: flecs.Component := {"Velocity", sizeof(Velocity), alignof(Velocity)}
+position := flecs.component(Position)
+velocity := flecs.component(Velocity)
 
 type WritePosition = ~Position@
 type ReadVelocity = Velocity@
@@ -39,7 +39,7 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 ## Run it
 
-Use an At compiler with the `structure` keyword, native header bindings, and `Void` callbacks. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+Use an At compiler with compile-time `Type` parameters and native header bindings. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 From this checkout, build and run the example or the integration checks. The native-error fixture also checks the error-code mapping, stale diagnostics, and retry after failure.
 
@@ -61,6 +61,7 @@ ap build
 - `world()?` opens a world. Release it with `*: flecs.close(world)?` on the call that uses it. `progress(world, dt)` returns false when the world requests a normal quit.
 - `entity(world)?` creates an entity. `named(world, name)?` finds or creates an entity in the current Flecs scope, so repeating the same name returns the same ID.
 - `query(world, expr)?` compiles a Flecs query expression. Release the query with `closeQuery(query)`. `requireVar(query, name)?` returns the variable index, including zero, or throws `MissingQueryVariable`. A valid query can match zero entities.
+- `component(T)` builds the descriptor from an At type’s declared name, size and alignment. Use an explicit `Component` descriptor to choose a different Flecs name.
 - `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout throws `ComponentSizeMismatch` or `ComponentAlignmentMismatch`, with the registered and requested values. The same description can be registered independently in another world.
 - `set(world, entity, component, &value)` copies the value into Flecs and returns the entity ID. A missing registration throws `ComponentNotRegistered`. `get` returns a borrowed read-only pointer, or null when the component is absent. `require` returns the same pointer and throws `MissingComponent` with the entity ID and component name when it is absent. All three operations throw on a dead entity or an incompatible component description. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
 - `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID. A name collision throws `RegistrationNameInUse` and invalid terms throw `InvalidSystemTerms`. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The prototype supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.

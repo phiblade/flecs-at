@@ -9,6 +9,8 @@ structure Component:
     size: I64
     alignment: I64
 
+function component(T: Type) => Component: {nameof(T), sizeof(T), alignof(T)}
+
 structure Term:
     component: Component
     writable: Bool

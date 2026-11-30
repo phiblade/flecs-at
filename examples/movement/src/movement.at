@@ -7,8 +7,8 @@ structure Velocity:
     x: CFloat
     y: CFloat
 
-position: flecs.Component := {"Position", sizeof(Position), alignof(Position)}
-velocity: flecs.Component := {"Velocity", sizeof(Velocity), alignof(Velocity)}
+position := flecs.component(Position)
+velocity := flecs.component(Velocity)
 
 type WritePosition = ~Position@
 type ReadVelocity = Velocity@
