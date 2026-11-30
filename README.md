@@ -39,22 +39,20 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 ## Run it
 
-Use an At compiler with the `structure` keyword, native header bindings, and `Void` callbacks. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `at-build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+Use an At compiler with the `structure` keyword, native header bindings, and `Void` callbacks. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 From this checkout, build and run the example or the integration checks. Both exit with status zero on success.
 
 ```sh
-(cd examples/movement && at-build --release && ./bin/main)
-(cd tests && at-build --debug && ./bin/main)
+(cd examples/movement && ap build --release && ./bin/main)
+(cd tests && ap build --debug && ./bin/main)
 ```
 
-For your own project, add a dependency in `at.yml`, using the path to your checkout.
+Add the binding to an At project with the package manager. The repository name supplies the import name `flecs`. Commit the resulting `ap.yml` and `ap.lock`. Run `ap install` to restore the pinned binding on another machine.
 
-```yaml
-dependencies:
-  flecs-at:
-    path: ../flecs-at
-    as: flecs
+```sh
+ap add phiblade/flecs-at
+ap build
 ```
 
 ## Prototype behavior
