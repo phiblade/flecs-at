@@ -3,9 +3,9 @@ import operations.world, operations.close, operations.entity, operations.named, 
 import raw.ecs_progress as progress, raw.ecs_query_fini as closeQuery
 import operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory
 import operations.WorldCreationFailed, operations.WorldCloseFailed, operations.EntityCreationFailed
-import operations.QueryCreationFailed, operations.MissingQueryVariable, operations.InvalidEntity, operations.ComponentNotRegistered
+import operations.QueryCreationFailed, operations.MissingQueryVariable, operations.InvalidEntity, operations.ComponentNotRegistered, operations.MissingComponent
 import each.Component, each.Row, each.Term, each.Each
-import each.register, each.set, each.get, each.input, each.inOut, each.onEach, each.read, each.write
+import each.register, each.set, each.get, each.require, each.input, each.inOut, each.onEach, each.read, each.write
 import registration.InvalidRegistrationName, registration.InvalidRegistrationContext, registration.InvalidComponentLayout
 import registration.ComponentSizeMismatch, registration.ComponentAlignmentMismatch, registration.RegistrationNameInUse
 import registration.InvalidSystemTerms, registration.InvalidRegistrationParameter, registration.RegistrationOutOfMemory, registration.RegistrationFailed

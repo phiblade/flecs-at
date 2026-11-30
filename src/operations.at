@@ -13,6 +13,7 @@ structure EntityCreationFailed: name: err.RegistrationName; code: CInt
 structure QueryCreationFailed: code: CInt
 structure MissingQueryVariable: name: err.RegistrationName
 structure InvalidEntity: entity: Entity
+structure MissingComponent: entity: Entity; name: err.RegistrationName
 structure ComponentNotRegistered: name: err.RegistrationName
 
 # Preserve unrecognized codes, including zero when Flecs logged no code.

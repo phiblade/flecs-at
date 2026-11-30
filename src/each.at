@@ -97,6 +97,11 @@ function get(world: World@, entity: Entity, c: Component) => Void@:
     id := lookupComponent(world, entity, c)?
     raw.ecs_get_id(world, entity, id) if id != 0
 
+function require(world: World@, entity: Entity, c: Component) => Void@:
+    value := get(world, entity, c)?
+    if value == 0: throw ops.MissingComponent{entity, err.snapshot(c.name)}
+    value
+
 # Resolve the query once per table. The callback borrows its row and field pointers.
 structure Column:
     component: Component

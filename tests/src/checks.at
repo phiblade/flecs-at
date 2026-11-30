@@ -19,8 +19,8 @@ function twice(row: flecs.Row@) => Void:
     @n.n *= 2
 
 function value(world: raw.ecs_world_t@, e: raw.ecs_entity_t) => I64:
-    p := ReadNumber(flecs.get(world, e, counter)?)
-    @p.n if p != 0 else -1
+    p := ReadNumber(flecs.require(world, e, counter)?)
+    @p.n
 
 function install(world: ~raw.ecs_world_t@, name: CChar@, reverse: Bool) => raw.ecs_entity_t:
     # The term array dies here, before the system ever runs.
@@ -117,6 +117,10 @@ function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
     expect(flecs.set(first, y, amount, &four)? == y, "set y.amount")?
     expect(flecs.set(first, z, counter, &ten)? == z, "set z.counter")?
     expect(flecs.get(first, z, amount)? == 0, "z has no Amount")?
+    required: ~Bool := false
+    flecs.require(first, z, amount) ?:
+        flecs.MissingComponent: required = true
+    expect(required, "require an absent component")?
     rejectedAccess: ~I64 := 0
     flecs.set(first, z, wrong, &ten) ?:
         flecs.ComponentSizeMismatch: rejectedAccess += 1
