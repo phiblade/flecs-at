@@ -1,0 +1,3 @@
+name: flecs-at
+pkg-config:
+  - flecs

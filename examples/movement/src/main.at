@@ -1,0 +1,21 @@
+import flecs
+import movement.Position, movement.Velocity, movement.position, movement.velocity, movement.move
+
+world := flecs.world()
+flecs.register(world, position)
+flecs.register(world, velocity)
+terms := [flecs.inOut(position), flecs.input(velocity)]
+system := flecs.onEach(world, "Move", terms, 2, move)
+
+actor := flecs.entity(world)
+start: Position := {10, 20}
+speed: Velocity := {4, -2}
+flecs.set(world, actor, position, &start)
+flecs.set(world, actor, velocity, &speed)
+flecs.progress(world, 0.5)
+
+type ReadPosition = Position@
+p := ReadPosition(flecs.get(world, actor, position))
+ok := system != 0 and p != 0 and @p.x == 12 and @p.y == 19
+status := flecs.close(world)
+0 if ok and status == 0 else 1

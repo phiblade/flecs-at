@@ -1,0 +1,73 @@
+import flecs, flecs.raw as raw
+
+structure Number: n: ~I64
+type WriteNumber = ~Number@
+type ReadNumber = Number@
+counter: flecs.Component := {"Counter", sizeof(Number), alignof(Number)}
+amount: flecs.Component := {"Amount", sizeof(Number), alignof(Number)}
+absent: flecs.Component := {"Absent", sizeof(Number), alignof(Number)}
+wrong: flecs.Component := {"Counter", 1, 1}
+
+function add(row: flecs.Row@) => Void:
+    dst := WriteNumber(flecs.write(row, counter))
+    src := ReadNumber(flecs.read(row, amount))
+    if flecs.write(row, amount) == 0 and flecs.read(row, absent) == 0 and flecs.read(row, wrong) == 0 and @row.entity != 0:
+        @dst.n += @src.n
+
+function twice(row: flecs.Row@) => Void:
+    n := WriteNumber(flecs.write(row, counter))
+    @n.n *= 2
+
+function value(world: raw.ecs_world_t@, e: raw.ecs_entity_t) => I64:
+    p := ReadNumber(flecs.get(world, e, counter))
+    @p.n if p != 0 else -1
+
+function install(world: ~raw.ecs_world_t@, name: CChar@, reverse: Bool) => raw.ecs_entity_t:
+    # The term array dies here, before the system ever runs.
+    a := flecs.inOut(counter)
+    b := flecs.input(amount)
+    terms := [b, a] if reverse else [a, b]
+    flecs.onEach(world, name, terms, 2, add)
+
+function check() => Bool:
+    first := flecs.world()
+    second := flecs.world()
+    a := flecs.register(first, counter)
+    b := flecs.register(first, amount)
+    b2 := flecs.register(second, amount)
+    a2 := flecs.register(second, counter)
+    ok: ~Bool := a != 0 and b != 0 and a2 != 0 and b2 != 0
+    ok = ok and flecs.register(first, counter) == a and flecs.register(first, wrong) == 0
+    ok = ok and flecs.register(first, {"Bad", 4, 3}) == 0 and flecs.register(first, {"Bad.Name", 8, 8}) == 0
+    aSystem := install(first, "Add", true)
+    bSystem := install(second, "Add", false)
+    ok = ok and aSystem != 0 and bSystem != 0 and install(first, "Add", false) == 0
+    invalid := [flecs.input(counter), flecs.inOut(counter)]
+    ok = ok and flecs.onEach(first, "Repeated", invalid, 2, add) == 0
+    missing := [flecs.input(absent)]
+    ok = ok and flecs.onEach(first, "Missing", missing, 1, add) == 0
+    ok = ok and flecs.onEach(first, "NoTerms", missing, 0, add) == 0
+
+    x := flecs.entity(first)
+    y := flecs.entity(first)
+    z := flecs.entity(first)
+    w := flecs.entity(second)
+    ten: Number := {10}
+    one: Number := {1}
+    four: Number := {4}
+    ok = ok and flecs.set(first, x, counter, &ten) and flecs.set(first, x, amount, &one)
+    ok = ok and flecs.set(first, y, counter, &ten) and flecs.set(first, y, amount, &four)
+    ok = ok and flecs.set(first, z, counter, &ten) and flecs.get(first, z, amount) == 0
+    ok = ok and not flecs.set(first, z, wrong, &ten) and flecs.get(first, z, wrong) == 0
+    ok = ok and flecs.set(second, w, counter, &one) and flecs.set(second, w, amount, &four)
+    flecs.progress(first, 0.25)
+    flecs.progress(second, 0.25)
+    ok = ok and value(first, x) == 11 and value(first, y) == 14 and value(first, z) == 10 and value(second, w) == 5
+    raw.ecs_delete(first, aSystem)
+    terms := [flecs.inOut(counter)]
+    doubled := flecs.onEach(first, "Double", terms, 1, twice)
+    flecs.progress(first, 0.25)
+    ok = ok and doubled != 0 and value(first, x) == 22 and value(first, z) == 20
+    left := flecs.close(first)
+    right := flecs.close(second)
+    ok and left == 0 and right == 0

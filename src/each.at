@@ -1,0 +1,181 @@
+import raw, string
+
+type World = raw.ecs_world_t
+type Entity = raw.ecs_entity_t
+type Bytes = ~U8@
+
+structure Component:
+    name: CChar@
+    size: I64
+    alignment: I64
+
+structure Term:
+    component: Component
+    writable: Bool
+
+function input(c: Component) => Term: {c, false}
+function inOut(c: Component) => Term: {c, true}
+
+# A component description denotes a plain root name in whichever world uses it.
+function validName(name: CChar@) => Bool:
+    if name == 0 or name[0] == 0 or (name[0] >= 48 and name[0] <= 57): false
+    else: string.strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == string.strlen(name)
+
+function validLayout(c: Component) => Bool:
+    fits := c.size > 0 and c.size <= 2147483647
+    powerOfTwo := c.alignment > 0 and (c.alignment & (c.alignment - 1)) == 0
+    fits and powerOfTwo and c.size % c.alignment == 0
+
+function componentId(world: World@, c: Component) => Entity:
+    id := raw.ecs_lookup_child(world, 0, c.name)
+    if id == 0: 0
+    else:
+        info := raw.ecs_get_type_info(world, id)
+        id if info != 0 and @info.size == c.size and @info.alignment == c.alignment
+
+function register(world: ~World@, c: Component) => Entity:
+    if not validName(c.name) or not validLayout(c) or raw.ecs_get_scope(world) != 0: 0
+    else:
+        existing := raw.ecs_lookup_child(world, 0, c.name)
+        if existing != 0: componentId(world, c)
+        else:
+            name: raw.ecs_entity_desc_t := {name = c.name, use_low_id = true}
+            id := raw.ecs_entity_init(world, &name)
+            description: raw.ecs_component_desc_t := {
+                entity = id, type = {size = I32(c.size), alignment = I32(c.alignment)}
+            }
+            raw.ecs_component_init(world, &description) if id != 0
+
+function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Bool:
+    if value == 0 or c.name == 0 or entity == 0 or not raw.ecs_is_alive(world, entity): false
+    else:
+        id := componentId(world, c)
+        if id == 0: false
+        else:
+            raw.ecs_set_id(world, entity, id, CSize(c.size), value)
+            true
+
+function get(world: World@, entity: Entity, c: Component) => Void@:
+    if c.name == 0 or entity == 0 or not raw.ecs_is_alive(world, entity): 0
+    else:
+        id := componentId(world, c)
+        raw.ecs_get_id(world, entity, id) if id != 0
+
+# Resolve the query once per table. The callback borrows its row and field pointers.
+structure Column:
+    component: Component
+    data: Bytes
+    writable: Bool
+
+structure Row:
+    entity: Entity
+    dt: CFloat
+    columns: Column@
+    count: I64
+    offset: I64
+
+function field(row: Row@, c: Component, writing: Bool) => ~Void@:
+    result: ~Void~@ := 0
+    if c.name != 0:
+        i: ~I64 := 0
+        while result == 0 and i < @row.count:
+            column := @row.columns[i]
+            if (not writing or column.writable) and column.component.size == c.size and column.component.alignment == c.alignment:
+                if column.component.name == c.name or string.strcmp(column.component.name, c.name) == 0:
+                    result = column.data + @row.offset * c.size
+            i += 1
+    result
+
+function read(row: Row@, c: Component) => Void@: field(row, c, false)
+function write(row: Row@, c: Component) => ~Void@: field(row, c, true)
+
+type Each = (Row@) => Void
+structure SystemContext: action: Each
+type ContextPtr = SystemContext@
+
+# Flecs' default build has 32 terms. A batch uses scratch space on the stack.
+termLimit := 32
+structure Batch: columns: ~Column[termLimit]
+
+function dispatch(it: ~raw.ecs_iter_t@) => Void:
+    batch: ~Batch := {}
+    count := I64(@it.field_count)
+    ok: ~Bool := count > 0 and count <= termLimit and @it.row_fields == 0
+    i: ~I64 := 0
+    while ok and i < count:
+        slot := I8(i)
+        id := raw.ecs_field_id(it, slot)
+        info := raw.ecs_get_type_info(@it.world, id)
+        ok = info != 0 and raw.ecs_field_is_self(it, slot) and raw.ecs_field_is_set(it, slot)
+        if ok:
+            name := raw.ecs_get_name(@it.world, id)
+            data := Bytes(raw.ecs_field_w_size(it, CSize(@info.size), slot))
+            ok = name != 0 and data != 0
+            column: Column := {{name, I64(@info.size), I64(@info.alignment)}, data, not raw.ecs_field_is_readonly(it, slot)}
+            string.memcpy(&batch.columns[i], &column, CSize(sizeof(Column)))
+        i += 1
+    if ok:
+        context := ContextPtr(@it.ctx)
+        for n from 0 to @it.count:
+            row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n}
+            @context.action(&row)
+
+function release(context: ~Void@) => Void: free(context)
+
+# Build Flecs DSL from resolved numeric IDs. Each term fits 40 bytes including
+# its access mode, 20 decimal digits, "(self)", separator, and terminator.
+structure QueryText: bytes: ~CChar[termLimit * 40 + 1]
+function appendId(out: ~CChar@, id: Entity) => I64:
+    n := appendId(out, id / 10) if id >= 10
+    out[n] = CChar(48 + I64(id % 10))
+    n + 1
+
+function queryText(world: World@, terms: Term@, count: I64, out: ~CChar@) => Bool:
+    end: ~I64 := 0
+    ok: ~Bool := true
+    for i from 0 to count:
+        c := terms[i].component
+        id := componentId(world, c) if c.name != 0
+        if id == 0 or raw.ecs_has_id(world, id, raw.EcsSparse) or raw.ecs_has_id(world, id, raw.EcsDontFragment):
+            ok = false
+        if ok:
+            for j from 0 to i:
+                if string.strcmp(c.name, terms[j].component.name) == 0: ok = false
+            if i != 0:
+                out[end] = CChar(44)
+                end += 1
+            if terms[i].writable:
+                string.strcpy(out + end, "[inout] #")
+                end += 9
+            else:
+                string.strcpy(out + end, "[in] #")
+                end += 6
+            end += appendId(out + end, id)
+            string.strcpy(out + end, "(self)")
+            end += 6
+    ok
+
+function onEach(world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each) => Entity:
+    invalidTerms := terms == 0 or count <= 0 or count > termLimit or count > raw.FLECS_TERM_COUNT_MAX
+    if invalidTerms or not validName(name) or action == 0 or raw.ecs_get_scope(world) != 0: 0
+    else:
+        query: ~QueryText := {}
+        if raw.ecs_lookup_child(world, 0, name) != 0 or not queryText(world, terms, count, query.bytes): 0
+        else:
+            ctx := alloc(SystemContext{action})
+            if ctx == 0: 0
+            else:
+                named: raw.ecs_entity_desc_t := {name = name}
+                entity := raw.ecs_entity_init(world, &named)
+                desc: raw.ecs_system_desc_t := {
+                    entity = entity, query = {expr = query.bytes}, phase = raw.EcsOnUpdate, callback = dispatch, ctx = ctx
+                }
+                system := raw.ecs_system_init(world, &desc) if entity != 0
+                if system == 0:
+                    if entity != 0 and raw.ecs_is_alive(world, entity): raw.ecs_delete(world, entity)
+                    free(ctx)
+                    0
+                else:
+                    # Flecs owns the context only after successful creation.
+                    ownership: raw.ecs_system_desc_t := {ctx = ctx, ctx_free = release}
+                    raw.ecs_system_update(world, system, &ownership)

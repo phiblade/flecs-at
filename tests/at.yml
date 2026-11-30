@@ -1,0 +1,5 @@
+name: checks
+dependencies:
+  flecs-at:
+    path: ..
+    as: flecs

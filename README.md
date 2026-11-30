@@ -1,0 +1,78 @@
+# flecs-at
+
+An At binding for Flecs with a prototype API for running a regular At function once per matching entity.
+
+```text
+import flecs
+
+structure Position:
+    x: ~CFloat
+    y: ~CFloat
+structure Velocity:
+    x: CFloat
+    y: CFloat
+
+position: flecs.Component := {"Position", sizeof(Position), alignof(Position)}
+velocity: flecs.Component := {"Velocity", sizeof(Velocity), alignof(Velocity)}
+
+type WritePosition = ~Position@
+type ReadVelocity = Velocity@
+
+function move(row: flecs.Row@) => Void:
+    p := WritePosition(flecs.write(row, position))
+    v := ReadVelocity(flecs.read(row, velocity))
+    @p.x += @v.x * @row.dt
+    @p.y += @v.y * @row.dt
+```
+
+Register the descriptions in a world, then pass the function to `onEach`. The terms select entities with both components. Each call to `move` receives the current entity and frame delta. The callback looks up fields by component, so changing term order preserves its behavior.
+
+```text
+world := flecs.world()
+flecs.register(world, position)
+flecs.register(world, velocity)
+terms := [flecs.inOut(position), flecs.input(velocity)]
+system := flecs.onEach(world, "Move", terms, 2, move)
+```
+
+The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, advances half a second, and checks for `(12, 19)`. [Setup](examples/movement/src/main.at) · [Callback](examples/movement/src/movement.at)
+
+## Run it
+
+Use an At compiler with the `structure` keyword, native header bindings, and `Void` callbacks. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `at-build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+
+From this checkout, build and run the example or the integration checks. Both exit with status zero on success.
+
+```sh
+(cd examples/movement && at-build --release && ./bin/main)
+(cd tests && at-build --debug && ./bin/main)
+```
+
+For your own project, add a dependency in `at.yml`, using the path to your checkout.
+
+```yaml
+dependencies:
+  flecs-at:
+    path: ../flecs-at
+    as: flecs
+```
+
+## Prototype behavior
+
+- `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout returns zero. The same description can be registered independently in another world.
+- `set(world, entity, component, &value)` copies the value into Flecs and reports success as a boolean. `get` returns a borrowed read-only pointer or null. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
+- `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID, or zero for an invalid registration. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The prototype supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
+- `read(row, component)` borrows the current entity's component. `write` also requires an `inOut` term. A missing field, mismatched layout, or denied write returns null. Row and field pointers are valid only during the callback. An At callback must handle any exceptions before returning to Flecs.
+- For relationships, optional and shared terms, sparse storage, or batch iteration, use `import flecs.raw as raw`. The generated module exposes 254 native functions from the core, system, pipeline, and frame headers. C owns the record layouts and checks the bound declarations. [Raw API](src/raw.at)
+
+## Regenerate the raw declarations
+
+The checked-in binding builds without Python. Regeneration uses libclang, matching Python `clang` bindings, and the pinned Flecs source checkout.
+
+```sh
+python3 -m pip install clang==19.1.7
+python3 generate.py /path/to/flecs
+python3 generate.py /path/to/flecs --check
+```
+
+Use `LIBCLANG_FILE` to select the shared library and repeat `--clang-arg` for any required target include paths. The generated Flecs declarations carry the [upstream MIT notice](FLECS-LICENSE).

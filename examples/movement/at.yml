@@ -1,0 +1,5 @@
+name: movement
+dependencies:
+  flecs-at:
+    path: ../..
+    as: flecs
