@@ -1,0 +1,68 @@
+import flecs, flecs.raw as raw, string
+
+# Operation numbers match enum operation in inject.c.
+componentInit: CInt := 1
+worldInit: CInt := 2
+entityNew: CInt := 3
+entityInit: CInt := 4
+queryInit: CInt := 5
+worldFini: CInt := 6
+function fail_native(operation: CInt, code: CInt) => Void
+
+function attempt(world: ~raw.ecs_world_t@, component: flecs.Component, code: CInt) => Bool:
+    fail_native(componentInit, code)
+    flecs.register(world, component)?
+    false
+
+function registrations(world: ~raw.ecs_world_t@) => Bool:
+    component: flecs.Component := {"Retry", 8, 8}
+    noCode := attempt(world, component, 0) ?:
+        flecs.RegistrationFailed: (e: flecs.RegistrationFailed) => e.code == 0 and string.strcmp(e.operation, "ecs_component_init") == 0
+    unknown := attempt(world, component, 9001) ?:
+        flecs.RegistrationFailed: (e: flecs.RegistrationFailed) => e.code == 9001
+    memory := attempt(world, component, raw.ECS_OUT_OF_MEMORY) ?:
+        flecs.RegistrationOutOfMemory: true
+    name := attempt(world, component, raw.ECS_ALREADY_DEFINED) ?:
+        flecs.RegistrationNameInUse: (e: flecs.RegistrationNameInUse) => e.code == raw.ECS_ALREADY_DEFINED
+    recovered := flecs.register(world, component)?
+    noCode and unknown and memory and name and recovered != 0 and flecs.register(world, component)? == recovered
+
+function creations(world: ~raw.ecs_world_t@) => Bool:
+    caught: ~I64 := 0
+    fail_native(entityNew, raw.ECS_OUT_OF_MEMORY)
+    flecs.entity(world) ?:
+        flecs.OutOfMemory: caught += 1
+    fail_native(entityInit, raw.ECS_NAME_IN_USE)
+    flecs.named(world, "Taken") ?:
+        flecs.RegistrationNameInUse: caught += 1
+    fail_native(entityInit, 9002)
+    named := flecs.named(world, "Player") ?:
+        flecs.EntityCreationFailed: (e: flecs.EntityCreationFailed) =>
+            0 if e.code == 9002 and string.strcmp(e.name.bytes, "Player") == 0 else 1
+    # A missing diagnostic must never reuse the stale invalid-parameter code.
+    fail_native(queryInit, 0)
+    noCode: ~Bool := false
+    flecs.query(world, "Player") ?:
+        flecs.QueryCreationFailed: noCode = true
+    fail_native(queryInit, raw.ECS_INVALID_OPERATION)
+    flecs.query(world, "Player") ?:
+        flecs.InvalidOperation: caught += 1
+    caught == 3 and noCode and named == 0
+
+function checkWorld(world: ~raw.ecs_world_t@) => Bool:
+    registrations(world)? and creations(world)?
+
+function check() => Bool:
+    caught: ~Bool := false
+    fail_native(worldInit, 0)
+    flecs.world() ?:
+        flecs.WorldCreationFailed: caught = true
+    world := flecs.world()?
+    valid := checkWorld(world) ?:
+        *: flecs.close(world)?
+    closing := flecs.world()?
+    fail_native(worldFini, 9003)
+    status := flecs.close(closing) ?:
+        flecs.WorldCloseFailed: (e: flecs.WorldCloseFailed) =>
+            -1 if e.status == -1 and e.code == 9003 else 0
+    caught and valid and status == -1

@@ -28,7 +28,7 @@ function move(row: flecs.Row@) => Void:
 Register the descriptions in a world, then pass the function to `onEach`. The terms select entities with both components. Each call to `move` receives the current entity and frame delta. The callback looks up fields by component, so changing term order preserves its behavior.
 
 ```text
-world := flecs.world()
+world := flecs.world()?
 flecs.register(world, position)?
 flecs.register(world, velocity)?
 terms := [flecs.inOut(position), flecs.input(velocity)]
@@ -58,15 +58,18 @@ ap build
 
 ## Prototype behavior
 
+- `world()?` opens a world. Release it with `*: flecs.close(world)?` on the call that uses it. `progress(world, dt)` returns false when the world requests a normal quit.
+- `entity(world)?` creates an entity. `named(world, name)?` finds or creates an entity in the current Flecs scope, so repeating the same name returns the same ID.
+- `query(world, expr)?` compiles a Flecs query expression. Release the query with `closeQuery(query)`. `requireVar(query, name)?` returns the variable index, including zero, or throws `MissingQueryVariable`. A valid query can match zero entities.
 - `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout throws `ComponentSizeMismatch` or `ComponentAlignmentMismatch`, with the registered and requested values. The same description can be registered independently in another world.
-- `set(world, entity, component, &value)` copies the value into Flecs and reports success as a boolean. `get` returns a borrowed read-only pointer or null. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
+- `set(world, entity, component, &value)` copies the value into Flecs and returns the entity ID. A missing registration throws `ComponentNotRegistered`. `get` returns a borrowed read-only pointer, or null when the component is absent. Both operations throw on a dead entity or an incompatible component description. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
 - `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID. A name collision throws `RegistrationNameInUse` and invalid terms throw `InvalidSystemTerms`. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The prototype supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
 - `read(row, component)` borrows the current entity's component. `write` also requires an `inOut` term. A missing field, mismatched layout, or denied write returns null. Row and field pointers are valid only during the callback. An At callback must handle any exceptions before returning to Flecs.
 - For relationships, optional and shared terms, sparse storage, or batch iteration, use `import flecs.raw as raw`. The generated module exposes 255 native functions, including `ecs_log_last_error`. C owns the record layouts and checks the bound declarations. [Raw API](src/raw.at)
 
-Registration errors are checked. A caller can use `?` to propagate them or `?:` to handle a specific condition. The binding checks known conflicts before invoking C. Errors that identify a component or system by name carry up to 63 bytes of that name in `name.bytes`. The copy stays NUL-terminated and valid after cleanup.
+Operation failures are checked. A caller can use `?` to propagate them or `?:` to handle a specific condition. The binding checks known conflicts before invoking C. Errors that identify a component or system by name carry up to 63 bytes of that name in `name.bytes`. The copy stays NUL-terminated and valid after cleanup.
 
-Register during single-threaded world setup. Flecs shares its last logged error across worlds. The binding clears it before each native creation call and reads it immediately if that call returns zero. Known native parameter, operation, name, and memory errors become specific exceptions. Other failures throw `RegistrationFailed` with the operation and the original numeric code. A zero code means Flecs supplied none. Flecs failures that abort inside C cannot be caught after the call.
+Register during single-threaded world setup. Flecs shares its last logged error across worlds. On the setup thread, the binding clears it before a fallible native creation or close and reads it immediately on failure. Worker stages skip the shared diagnostic slot. Known native parameter, operation, name, and memory errors become specific exceptions. Other failures carry the original code in `RegistrationFailed`, `WorldCreationFailed`, `WorldCloseFailed`, `EntityCreationFailed`, or `QueryCreationFailed`. A zero code means no diagnostic was available. `WorldCloseFailed` also carries the native return status. Flecs failures that abort inside C cannot be caught after the call.
 
 ## Regenerate the raw declarations
 

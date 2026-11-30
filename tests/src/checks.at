@@ -19,7 +19,7 @@ function twice(row: flecs.Row@) => Void:
     @n.n *= 2
 
 function value(world: raw.ecs_world_t@, e: raw.ecs_entity_t) => I64:
-    p := ReadNumber(flecs.get(world, e, counter))
+    p := ReadNumber(flecs.get(world, e, counter)?)
     @p.n if p != 0 else -1
 
 function install(world: ~raw.ecs_world_t@, name: CChar@, reverse: Bool) => raw.ecs_entity_t:
@@ -40,7 +40,30 @@ function rejects(world: ~raw.ecs_world_t@, component: flecs.Component) => Bool:
     flecs.register(world, component)?
     false
 
+function checkVariables(query: raw.ecs_query_t@) => Bool:
+    expect(flecs.requireVar(query, "this")? == 0, "query variable index zero is valid")?
+    expect(flecs.requireVar(query, "target")? > 0, "resolve the pair target")?
+    missing := flecs.requireVar(query, "missing") ?:
+        flecs.MissingQueryVariable: (e: flecs.MissingQueryVariable) =>
+            -1 if string.strcmp(e.name.bytes, "missing") == 0 else -2
+    expect(missing == -1, "report the missing query variable")?
+
+function scopedEntity(world: ~raw.ecs_world_t@, scope: raw.ecs_entity_t) => Bool:
+    child := flecs.named(world, "Child")?
+    expect(child == raw.ecs_lookup_child(world, scope, "Child"), "resolve names inside the current scope")?
+
+function checkQuery(world: ~raw.ecs_world_t@) => Bool:
+    tag := flecs.named(world, "Relation")?
+    expect(tag == flecs.named(world, "Relation")?, "find the existing named entity")?
+    previous := raw.ecs_set_scope(world, tag)
+    scopedEntity(world, tag) ?:
+        *: raw.ecs_set_scope(world, previous)
+    query := flecs.query(world, "Relation($this, $target)")?
+    checkVariables(query) ?:
+        *: flecs.closeQuery(query)
+
 function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
+    checkQuery(first)?
     a := flecs.register(first, counter)?
     b := flecs.register(first, amount)?
     b2 := flecs.register(second, amount)?
@@ -81,36 +104,49 @@ function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
         flecs.InvalidSystemTerms: rejected += 1
     expect(rejected == 3, "reject duplicate terms, missing components and empty term lists")?
 
-    x := flecs.entity(first)
-    y := flecs.entity(first)
-    z := flecs.entity(first)
-    w := flecs.entity(second)
+    x := flecs.entity(first)?
+    y := flecs.entity(first)?
+    z := flecs.entity(first)?
+    w := flecs.entity(second)?
     ten: Number := {10}
     one: Number := {1}
     four: Number := {4}
-    expect(flecs.set(first, x, counter, &ten), "set x.counter")?
-    expect(flecs.set(first, x, amount, &one), "set x.amount")?
-    expect(flecs.set(first, y, counter, &ten), "set y.counter")?
-    expect(flecs.set(first, y, amount, &four), "set y.amount")?
-    expect(flecs.set(first, z, counter, &ten), "set z.counter")?
-    expect(flecs.get(first, z, amount) == 0, "z has no Amount")?
-    expect(not flecs.set(first, z, wrong, &ten), "reject wrong layout on set")?
-    expect(flecs.get(first, z, wrong) == 0, "reject wrong layout on get")?
-    expect(flecs.set(second, w, counter, &one), "set w.counter")?
-    expect(flecs.set(second, w, amount, &four), "set w.amount")?
+    expect(flecs.set(first, x, counter, &ten)? == x, "set x.counter")?
+    expect(flecs.set(first, x, amount, &one)? == x, "set x.amount")?
+    expect(flecs.set(first, y, counter, &ten)? == y, "set y.counter")?
+    expect(flecs.set(first, y, amount, &four)? == y, "set y.amount")?
+    expect(flecs.set(first, z, counter, &ten)? == z, "set z.counter")?
+    expect(flecs.get(first, z, amount)? == 0, "z has no Amount")?
+    rejectedAccess: ~I64 := 0
+    flecs.set(first, z, wrong, &ten) ?:
+        flecs.ComponentSizeMismatch: rejectedAccess += 1
+    flecs.get(first, z, wrong) ?:
+        flecs.ComponentSizeMismatch: rejectedAccess += 1
+    flecs.set(first, z, absent, &ten) ?:
+        flecs.ComponentNotRegistered: rejectedAccess += 1
+    flecs.set(first, z, counter, 0) ?:
+        flecs.InvalidArgument: rejectedAccess += 1
+    gone := flecs.entity(first)?
+    raw.ecs_delete(first, gone)
+    flecs.get(first, gone, counter) ?:
+        flecs.InvalidEntity: rejectedAccess += 1
+    expect(rejectedAccess == 5, "distinguish invalid access from an absent component")?
+    expect(flecs.get(first, z, absent)? == 0, "unregistered component is absent")?
+    expect(flecs.set(second, w, counter, &one)? == w, "set w.counter")?
+    expect(flecs.set(second, w, amount, &four)? == w, "set w.amount")?
     flecs.progress(first, 0.25)
     flecs.progress(second, 0.25)
-    expect(value(first, x) == 11, "verify x after Add")?
-    expect(value(first, y) == 14, "verify y after Add")?
-    expect(value(first, z) == 10, "verify unmatched z")?
-    expect(value(second, w) == 5, "verify w in the second world")?
+    expect(value(first, x)? == 11, "verify x after Add")?
+    expect(value(first, y)? == 14, "verify y after Add")?
+    expect(value(first, z)? == 10, "verify unmatched z")?
+    expect(value(second, w)? == 5, "verify w in the second world")?
     raw.ecs_delete(first, aSystem)
     terms := [flecs.inOut(counter)]
     doubled := flecs.onEach(first, "Double", terms, 1, twice)?
     flecs.progress(first, 0.25)
     expect(doubled != 0, "install Double")?
-    expect(value(first, x) == 22, "double x")?
-    expect(value(first, z) == 20, "double z")?
+    expect(value(first, x)? == 22, "double x")?
+    expect(value(first, z)? == 20, "double z")?
     true
 
 function report(failure: CheckFailure) => Bool:
@@ -118,14 +154,13 @@ function report(failure: CheckFailure) => Bool:
     stdio.fputc(10, stdio.stderr)
     false
 
-function check() => Bool:
-    first := flecs.world()
-    second := flecs.world()
-    closed: ~Bool := false
-    ok := exercise(first, second) ?:
+function checkSecond(first: ~raw.ecs_world_t@) => Bool:
+    second := flecs.world()?
+    exercise(first, second) ?:
         CheckFailure: (failure: CheckFailure) => report(failure)
-        *:
-            left := flecs.close(first)
-            right := flecs.close(second)
-            closed = left == 0 and right == 0
-    ok and closed
+        *: flecs.close(second)?
+
+function check() => Bool:
+    first := flecs.world()?
+    checkSecond(first) ?:
+        *: flecs.close(first)?

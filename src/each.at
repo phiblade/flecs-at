@@ -1,4 +1,4 @@
-import raw, string, registration as err
+import raw, string, registration as err, operations as ops
 
 type World = raw.ecs_world_t
 type Entity = raw.ecs_entity_t
@@ -53,15 +53,17 @@ function namedEntity(world: ~World@, name: CChar@, low: Bool) => Entity:
         err.nativeFailure("ecs_entity_init", name, code)?
     id
 
+function checkedLayout(world: World@, existing: Entity, c: Component) => Entity:
+    info := raw.ecs_get_type_info(world, existing)
+    if info == 0: throw err.RegistrationNameInUse{err.snapshot(c.name), 0}
+    if @info.size != c.size: throw err.ComponentSizeMismatch{err.snapshot(c.name), @info.size, c.size}
+    if @info.alignment != c.alignment: throw err.ComponentAlignmentMismatch{err.snapshot(c.name), @info.alignment, c.alignment}
+    existing
+
 function register(world: ~World@, c: Component) => Entity:
     existing := lookupRegistration(world, c.name)?
     unless validLayout(c): throw err.InvalidComponentLayout{c.size, c.alignment}
-    if existing != 0:
-        info := raw.ecs_get_type_info(world, existing)
-        if info == 0: throw err.RegistrationNameInUse{err.snapshot(c.name), 0}
-        if @info.size != c.size: throw err.ComponentSizeMismatch{err.snapshot(c.name), @info.size, c.size}
-        if @info.alignment != c.alignment: throw err.ComponentAlignmentMismatch{err.snapshot(c.name), @info.alignment, c.alignment}
-        existing
+    if existing != 0: checkedLayout(world, existing, c)?
     else:
         id := namedEntity(world, c.name, true)?
         description: raw.ecs_component_desc_t := {
@@ -75,20 +77,25 @@ function register(world: ~World@, c: Component) => Entity:
             err.nativeFailure("ecs_component_init", c.name, code)?
         component
 
-function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Bool:
-    if value == 0 or c.name == 0 or entity == 0 or not raw.ecs_is_alive(world, entity): false
-    else:
-        id := componentId(world, c)
-        if id == 0: false
-        else:
-            raw.ecs_set_id(world, entity, id, CSize(c.size), value)
-            true
+function lookupComponent(world: World@, entity: Entity, c: Component) => Entity:
+    if world == 0: throw ops.InvalidArgument{"component access requires a world"}
+    if entity == 0 or not raw.ecs_is_alive(world, entity): throw ops.InvalidEntity{entity}
+    unless validName(c.name): throw err.InvalidRegistrationName{err.snapshot(c.name)}
+    unless validLayout(c): throw err.InvalidComponentLayout{c.size, c.alignment}
+    id := raw.ecs_lookup_child(world, 0, c.name)
+    checkedLayout(world, id, c)? if id != 0
+
+function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Entity:
+    if value == 0: throw ops.InvalidArgument{"ecs_set_id requires a value"}
+    id := lookupComponent(world, entity, c)?
+    if id == 0: throw ops.ComponentNotRegistered{err.snapshot(c.name)}
+    if raw.ecs_stage_is_readonly(world): throw ops.InvalidOperation{"ecs_set_id on a read-only world"}
+    raw.ecs_set_id(world, entity, id, CSize(c.size), value)
+    entity
 
 function get(world: World@, entity: Entity, c: Component) => Void@:
-    if c.name == 0 or entity == 0 or not raw.ecs_is_alive(world, entity): 0
-    else:
-        id := componentId(world, c)
-        raw.ecs_get_id(world, entity, id) if id != 0
+    id := lookupComponent(world, entity, c)?
+    raw.ecs_get_id(world, entity, id) if id != 0
 
 # Resolve the query once per table. The callback borrows its row and field pointers.
 structure Column:
