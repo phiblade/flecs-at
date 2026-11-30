@@ -3,6 +3,11 @@
 header "flecs.h"
 
 FLECS_TERM_COUNT_MAX: CInt
+ECS_INVALID_PARAMETER: CInt
+ECS_INVALID_OPERATION: CInt
+ECS_NAME_IN_USE: CInt
+ECS_ALREADY_DEFINED: CInt
+ECS_OUT_OF_MEMORY: CInt
 
 type ecs_build_info_t
 type ecs_bulk_desc_t
@@ -266,6 +271,7 @@ function ecs_iter_set_var_as_range(it: ~ecs_iter_t@, var_id: I32, range: ecs_tab
 function ecs_iter_set_var_as_table(it: ~ecs_iter_t@, var_id: I32, table: ecs_table_t@) => Void
 function ecs_iter_skip(it: ~ecs_iter_t@) => Void
 function ecs_iter_var_is_constrained(it: ~ecs_iter_t@, var_id: I32) => CBool
+function ecs_log_last_error() => CInt
 function ecs_lookup(world: ecs_world_t@, path: CChar@) => ecs_entity_t
 function ecs_lookup_child(world: ecs_world_t@, parent: ecs_entity_t, name: CChar@) => ecs_entity_t
 function ecs_lookup_path_w_sep(world: ecs_world_t@, parent: ecs_entity_t, path: CChar@, sep: CChar@, prefix: CChar@, recursive: CBool) => ecs_entity_t

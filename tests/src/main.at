@@ -1,2 +1,2 @@
 import checks
-0 if checks.check() else 1
+0 if checks.check()? else 1

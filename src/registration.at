@@ -1,0 +1,29 @@
+import raw, string
+
+# Exceptions can outlive the world and the caller's name buffer.
+structure RegistrationName: bytes: ~CChar[64]
+
+function snapshot(name: CChar@) => RegistrationName:
+    saved: ~RegistrationName := {}
+    if name != 0: string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
+    saved
+
+structure InvalidRegistrationName: name: RegistrationName
+structure InvalidRegistrationContext: reason: CChar@
+structure InvalidComponentLayout: size: I64; alignment: I64
+structure ComponentSizeMismatch: name: RegistrationName; registered: I64; requested: I64
+structure ComponentAlignmentMismatch: name: RegistrationName; registered: I64; requested: I64
+structure RegistrationNameInUse: name: RegistrationName; code: CInt
+structure InvalidSystemTerms: reason: CChar@
+structure InvalidRegistrationParameter: operation: CChar@
+structure RegistrationOutOfMemory: operation: CChar@
+structure RegistrationFailed: operation: CChar@; code: CInt
+
+# The code is read immediately after failure, before any cleanup calls.
+function nativeFailure(operation: CChar@, name: CChar@, code: CInt) => raw.ecs_entity_t:
+    if code == raw.ECS_NAME_IN_USE or code == raw.ECS_ALREADY_DEFINED:
+        throw RegistrationNameInUse{snapshot(name), code}
+    if code == raw.ECS_INVALID_PARAMETER: throw InvalidRegistrationParameter{operation}
+    if code == raw.ECS_INVALID_OPERATION: throw InvalidRegistrationContext{operation}
+    if code == raw.ECS_OUT_OF_MEMORY: throw RegistrationOutOfMemory{operation}
+    throw RegistrationFailed{operation, code}

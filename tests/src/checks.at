@@ -1,4 +1,4 @@
-import flecs, flecs.raw as raw, stdio
+import flecs, flecs.raw as raw, stdio, string
 
 structure Number: n: ~I64
 type WriteNumber = ~Number@
@@ -27,7 +27,7 @@ function install(world: ~raw.ecs_world_t@, name: CChar@, reverse: Bool) => raw.e
     a := flecs.inOut(counter)
     b := flecs.input(amount)
     terms := [b, a] if reverse else [a, b]
-    flecs.onEach(world, name, terms, 2, add)
+    flecs.onEach(world, name, terms, 2, add)?
 
 structure CheckFailure: message: CChar@
 
@@ -35,25 +35,51 @@ function expect(ok: Bool, message: CChar@) => Bool throws CheckFailure:
     if not ok: throw CheckFailure{message}
     true
 
+# An unexpected success must fail a test that expects a particular exception.
+function rejects(world: ~raw.ecs_world_t@, component: flecs.Component) => Bool:
+    flecs.register(world, component)?
+    false
+
 function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
-    a := flecs.register(first, counter)
-    b := flecs.register(first, amount)
-    b2 := flecs.register(second, amount)
-    a2 := flecs.register(second, counter)
+    a := flecs.register(first, counter)?
+    b := flecs.register(first, amount)?
+    b2 := flecs.register(second, amount)?
+    a2 := flecs.register(second, counter)?
     expect(a != 0 and b != 0 and a2 != 0 and b2 != 0, "register components in both worlds")?
-    expect(flecs.register(first, counter) == a, "reuse the Counter ID")?
-    expect(flecs.register(first, wrong) == 0, "reject conflicting Counter layout")?
-    expect(flecs.register(first, {"Bad", 4, 3}) == 0, "reject invalid alignment")?
-    expect(flecs.register(first, {"Bad.Name", 8, 8}) == 0, "reject dotted component name")?
-    aSystem := install(first, "Add", true)
-    bSystem := install(second, "Add", false)
+    expect(flecs.register(first, counter)? == a, "reuse the Counter ID")?
+    sizeMismatch := rejects(first, wrong) ?:
+        flecs.ComponentSizeMismatch: (e: flecs.ComponentSizeMismatch) =>
+            e.registered == sizeof(Number) and e.requested == 1 and string.strcmp(e.name.bytes, "Counter") == 0
+    expect(sizeMismatch, "report both component sizes and the name")?
+    alignmentMismatch := rejects(first, {"Counter", sizeof(Number), 1}) ?:
+        flecs.ComponentAlignmentMismatch: (e: flecs.ComponentAlignmentMismatch) =>
+            e.registered == alignof(Number) and e.requested == 1
+    expect(alignmentMismatch, "report both component alignments")?
+    invalidLayout: ~Bool := false
+    flecs.register(first, {"Bad", 4, 3}) ?:
+        flecs.InvalidComponentLayout: invalidLayout = true
+    expect(invalidLayout, "reject invalid alignment")?
+    invalidName: ~Bool := false
+    flecs.register(first, {"Bad.Name", 8, 8}) ?:
+        flecs.InvalidRegistrationName: invalidName = true
+    expect(invalidName, "reject dotted component name")?
+    aSystem := install(first, "Add", true)?
+    bSystem := install(second, "Add", false)?
     expect(aSystem != 0 and bSystem != 0, "install Add in both worlds")?
-    expect(install(first, "Add", false) == 0, "reject duplicate Add system")?
+    nameInUse: ~Bool := false
+    install(first, "Add", false) ?:
+        flecs.RegistrationNameInUse: nameInUse = true
+    expect(nameInUse, "reject duplicate Add system")?
     invalid := [flecs.input(counter), flecs.inOut(counter)]
-    expect(flecs.onEach(first, "Repeated", invalid, 2, add) == 0, "reject duplicate terms")?
     missing := [flecs.input(absent)]
-    expect(flecs.onEach(first, "Missing", missing, 1, add) == 0, "reject unregistered term")?
-    expect(flecs.onEach(first, "NoTerms", missing, 0, add) == 0, "reject empty term list")?
+    rejected: ~I64 := 0
+    flecs.onEach(first, "Repeated", invalid, 2, add) ?:
+        flecs.InvalidSystemTerms: rejected += 1
+    flecs.onEach(first, "Missing", missing, 1, add) ?:
+        flecs.InvalidSystemTerms: rejected += 1
+    flecs.onEach(first, "NoTerms", missing, 0, add) ?:
+        flecs.InvalidSystemTerms: rejected += 1
+    expect(rejected == 3, "reject duplicate terms, missing components and empty term lists")?
 
     x := flecs.entity(first)
     y := flecs.entity(first)
@@ -80,7 +106,7 @@ function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
     expect(value(second, w) == 5, "verify w in the second world")?
     raw.ecs_delete(first, aSystem)
     terms := [flecs.inOut(counter)]
-    doubled := flecs.onEach(first, "Double", terms, 1, twice)
+    doubled := flecs.onEach(first, "Double", terms, 1, twice)?
     flecs.progress(first, 0.25)
     expect(doubled != 0, "install Double")?
     expect(value(first, x) == 22, "double x")?
@@ -95,8 +121,11 @@ function report(failure: CheckFailure) => Bool:
 function check() => Bool:
     first := flecs.world()
     second := flecs.world()
+    closed: ~Bool := false
     ok := exercise(first, second) ?:
         CheckFailure: (failure: CheckFailure) => report(failure)
-    left := flecs.close(first)
-    right := flecs.close(second)
-    ok and left == 0 and right == 0
+        *:
+            left := flecs.close(first)
+            right := flecs.close(second)
+            closed = left == 0 and right == 0
+    ok and closed

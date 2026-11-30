@@ -1,4 +1,4 @@
-import raw, string
+import raw, string, registration as err
 
 type World = raw.ecs_world_t
 type Entity = raw.ecs_entity_t
@@ -33,18 +33,47 @@ function componentId(world: World@, c: Component) => Entity:
         info := raw.ecs_get_type_info(world, id)
         id if info != 0 and @info.size == c.size and @info.alignment == c.alignment
 
+function lookupRegistration(world: World@, name: CChar@) => Entity:
+    if world == 0: throw err.InvalidRegistrationContext{"null world"}
+    if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world): throw err.InvalidRegistrationContext{"registration requires a writable world"}
+    unless validName(name): throw err.InvalidRegistrationName{err.snapshot(name)}
+    if raw.ecs_get_scope(world) != 0: throw err.InvalidRegistrationContext{"registration requires root scope"}
+    raw.ecs_lookup_child(world, 0, name)
+
+# Reserve the ID first so rollback only ever deletes our own entity.
+function namedEntity(world: ~World@, name: CChar@, low: Bool) => Entity:
+    raw.ecs_log_last_error()
+    id := raw.ecs_new_low_id(world) if low else raw.ecs_new(world)
+    if id == 0: err.nativeFailure("allocate entity ID", name, raw.ecs_log_last_error())?
+    desc: raw.ecs_entity_desc_t := {id = id, name = name}
+    raw.ecs_log_last_error()
+    if raw.ecs_entity_init(world, &desc) == 0:
+        code := raw.ecs_log_last_error()
+        raw.ecs_delete(world, id)
+        err.nativeFailure("ecs_entity_init", name, code)?
+    id
+
 function register(world: ~World@, c: Component) => Entity:
-    if not validName(c.name) or not validLayout(c) or raw.ecs_get_scope(world) != 0: 0
+    existing := lookupRegistration(world, c.name)?
+    unless validLayout(c): throw err.InvalidComponentLayout{c.size, c.alignment}
+    if existing != 0:
+        info := raw.ecs_get_type_info(world, existing)
+        if info == 0: throw err.RegistrationNameInUse{err.snapshot(c.name), 0}
+        if @info.size != c.size: throw err.ComponentSizeMismatch{err.snapshot(c.name), @info.size, c.size}
+        if @info.alignment != c.alignment: throw err.ComponentAlignmentMismatch{err.snapshot(c.name), @info.alignment, c.alignment}
+        existing
     else:
-        existing := raw.ecs_lookup_child(world, 0, c.name)
-        if existing != 0: componentId(world, c)
-        else:
-            name: raw.ecs_entity_desc_t := {name = c.name, use_low_id = true}
-            id := raw.ecs_entity_init(world, &name)
-            description: raw.ecs_component_desc_t := {
-                entity = id, type = {size = I32(c.size), alignment = I32(c.alignment)}
-            }
-            raw.ecs_component_init(world, &description) if id != 0
+        id := namedEntity(world, c.name, true)?
+        description: raw.ecs_component_desc_t := {
+            entity = id, type = {size = I32(c.size), alignment = I32(c.alignment)}
+        }
+        raw.ecs_log_last_error()
+        component := raw.ecs_component_init(world, &description)
+        if component == 0:
+            code := raw.ecs_log_last_error()
+            raw.ecs_delete(world, id)
+            err.nativeFailure("ecs_component_init", c.name, code)?
+        component
 
 function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Bool:
     if value == 0 or c.name == 0 or entity == 0 or not raw.ecs_is_alive(world, entity): false
@@ -90,7 +119,7 @@ function read(row: Row@, c: Component) => Void@: field(row, c, false)
 function write(row: Row@, c: Component) => ~Void@: field(row, c, true)
 
 type Each = (Row@) => Void
-structure SystemContext: action: Each
+structure SystemContext: action: Each; installed: ~Bool
 type ContextPtr = SystemContext@
 
 # Flecs' default build has 32 terms. A batch uses scratch space on the stack.
@@ -120,7 +149,10 @@ function dispatch(it: ~raw.ecs_iter_t@) => Void:
             row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n}
             @context.action(&row)
 
-function release(context: ~Void@) => Void: free(context)
+function release(context: ~Void@) => Void:
+    # An unsuccessful ecs_system_init may already have called this destructor.
+    state := ContextPtr(context)
+    if @state.installed: free(context)
 
 # Build Flecs DSL from resolved numeric IDs. Each term fits 40 bytes including
 # its access mode, 20 decimal digits, "(self)", separator, and terminator.
@@ -130,52 +162,52 @@ function appendId(out: ~CChar@, id: Entity) => I64:
     out[n] = CChar(48 + I64(id % 10))
     n + 1
 
-function queryText(world: World@, terms: Term@, count: I64, out: ~CChar@) => Bool:
+function queryText(world: World@, terms: Term@, count: I64, out: ~CChar@) => CChar@:
     end: ~I64 := 0
-    ok: ~Bool := true
     for i from 0 to count:
         c := terms[i].component
         id := componentId(world, c) if c.name != 0
-        if id == 0 or raw.ecs_has_id(world, id, raw.EcsSparse) or raw.ecs_has_id(world, id, raw.EcsDontFragment):
-            ok = false
-        if ok:
-            for j from 0 to i:
-                if string.strcmp(c.name, terms[j].component.name) == 0: ok = false
-            if i != 0:
-                out[end] = CChar(44)
-                end += 1
-            if terms[i].writable:
-                string.strcpy(out + end, "[inout] #")
-                end += 9
-            else:
-                string.strcpy(out + end, "[in] #")
-                end += 6
-            end += appendId(out + end, id)
-            string.strcpy(out + end, "(self)")
+        if id == 0: throw err.InvalidSystemTerms{"unregistered or incompatible component"}
+        if raw.ecs_has_id(world, id, raw.EcsSparse) or raw.ecs_has_id(world, id, raw.EcsDontFragment):
+            throw err.InvalidSystemTerms{"system requires dense components"}
+        for j from 0 to i:
+            if string.strcmp(c.name, terms[j].component.name) == 0: throw err.InvalidSystemTerms{"duplicate component"}
+        if i != 0:
+            out[end] = CChar(44)
+            end += 1
+        if terms[i].writable:
+            string.strcpy(out + end, "[inout] #")
+            end += 9
+        else:
+            string.strcpy(out + end, "[in] #")
             end += 6
-    ok
+        end += appendId(out + end, id)
+        string.strcpy(out + end, "(self)")
+        end += 6
+    out
 
 function onEach(world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each) => Entity:
-    invalidTerms := terms == 0 or count <= 0 or count > termLimit or count > raw.FLECS_TERM_COUNT_MAX
-    if invalidTerms or not validName(name) or action == 0 or raw.ecs_get_scope(world) != 0: 0
-    else:
-        query: ~QueryText := {}
-        if raw.ecs_lookup_child(world, 0, name) != 0 or not queryText(world, terms, count, query.bytes): 0
-        else:
-            ctx := alloc(SystemContext{action})
-            if ctx == 0: 0
-            else:
-                named: raw.ecs_entity_desc_t := {name = name}
-                entity := raw.ecs_entity_init(world, &named)
-                desc: raw.ecs_system_desc_t := {
-                    entity = entity, query = {expr = query.bytes}, phase = raw.EcsOnUpdate, callback = dispatch, ctx = ctx
-                }
-                system := raw.ecs_system_init(world, &desc) if entity != 0
-                if system == 0:
-                    if entity != 0 and raw.ecs_is_alive(world, entity): raw.ecs_delete(world, entity)
-                    free(ctx)
-                    0
-                else:
-                    # Flecs owns the context only after successful creation.
-                    ownership: raw.ecs_system_desc_t := {ctx = ctx, ctx_free = release}
-                    raw.ecs_system_update(world, system, &ownership)
+    existing := lookupRegistration(world, name)?
+    if existing != 0: throw err.RegistrationNameInUse{err.snapshot(name), 0}
+    if action == 0: throw err.InvalidRegistrationParameter{"missing onEach callback"}
+    if terms == 0 or count <= 0 or count > termLimit or count > raw.FLECS_TERM_COUNT_MAX:
+        throw err.InvalidSystemTerms{"invalid term list or count"}
+    query: ~QueryText := {}
+    expr := queryText(world, terms, count, query.bytes)?
+    entity := namedEntity(world, name, false)?
+    ctx := alloc(SystemContext{action, false})
+    if ctx == 0:
+        raw.ecs_delete(world, entity)
+        throw err.RegistrationOutOfMemory{"onEach callback context"}
+    desc: raw.ecs_system_desc_t := {
+        entity = entity, query = {expr = expr}, phase = raw.EcsOnUpdate, callback = dispatch, ctx = ctx, ctx_free = release
+    }
+    raw.ecs_log_last_error()
+    system := raw.ecs_system_init(world, &desc)
+    if system == 0:
+        code := raw.ecs_log_last_error()
+        if raw.ecs_is_alive(world, entity): raw.ecs_delete(world, entity)
+        free(ctx)
+        err.nativeFailure("ecs_system_init", name, code)?
+    @ctx.installed = true
+    system

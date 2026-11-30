@@ -29,10 +29,10 @@ Register the descriptions in a world, then pass the function to `onEach`. The te
 
 ```text
 world := flecs.world()
-flecs.register(world, position)
-flecs.register(world, velocity)
+flecs.register(world, position)?
+flecs.register(world, velocity)?
 terms := [flecs.inOut(position), flecs.input(velocity)]
-system := flecs.onEach(world, "Move", terms, 2, move)
+system := flecs.onEach(world, "Move", terms, 2, move)?
 ```
 
 The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, advances half a second, and checks for `(12, 19)`. [Setup](examples/movement/src/main.at) · [Callback](examples/movement/src/movement.at)
@@ -41,11 +41,12 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 Use an At compiler with the `structure` keyword, native header bindings, and `Void` callbacks. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
-From this checkout, build and run the example or the integration checks. Both exit with status zero on success.
+From this checkout, build and run the example or the integration checks. The native-error fixture also checks the error-code mapping, stale diagnostics, and retry after failure.
 
 ```sh
 (cd examples/movement && ap build --release && ./bin/main)
 (cd tests && ap build --debug && ./bin/main)
+tests/native-errors/run.sh
 ```
 
 Add the binding to an At project with the package manager. The repository name supplies the import name `flecs`. Commit the resulting `ap.yml` and `ap.lock`. Run `ap install` to restore the pinned binding on another machine.
@@ -57,11 +58,15 @@ ap build
 
 ## Prototype behavior
 
-- `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout returns zero. The same description can be registered independently in another world.
+- `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout throws `ComponentSizeMismatch` or `ComponentAlignmentMismatch`, with the registered and requested values. The same description can be registered independently in another world.
 - `set(world, entity, component, &value)` copies the value into Flecs and reports success as a boolean. `get` returns a borrowed read-only pointer or null. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
-- `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID, or zero for an invalid registration. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The prototype supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
+- `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID. A name collision throws `RegistrationNameInUse` and invalid terms throw `InvalidSystemTerms`. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The prototype supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
 - `read(row, component)` borrows the current entity's component. `write` also requires an `inOut` term. A missing field, mismatched layout, or denied write returns null. Row and field pointers are valid only during the callback. An At callback must handle any exceptions before returning to Flecs.
-- For relationships, optional and shared terms, sparse storage, or batch iteration, use `import flecs.raw as raw`. The generated module exposes 254 native functions from the core, system, pipeline, and frame headers. C owns the record layouts and checks the bound declarations. [Raw API](src/raw.at)
+- For relationships, optional and shared terms, sparse storage, or batch iteration, use `import flecs.raw as raw`. The generated module exposes 255 native functions, including `ecs_log_last_error`. C owns the record layouts and checks the bound declarations. [Raw API](src/raw.at)
+
+Registration errors are checked. A caller can use `?` to propagate them or `?:` to handle a specific condition. The binding checks known conflicts before invoking C. Errors that identify a component or system by name carry up to 63 bytes of that name in `name.bytes`. The copy stays NUL-terminated and valid after cleanup.
+
+Register during single-threaded world setup. Flecs shares its last logged error across worlds. The binding clears it before each native creation call and reads it immediately if that call returns zero. Known native parameter, operation, name, and memory errors become specific exceptions. Other failures throw `RegistrationFailed` with the operation and the original numeric code. A zero code means Flecs supplied none. Flecs failures that abort inside C cannot be caught after the call.
 
 ## Regenerate the raw declarations
 
