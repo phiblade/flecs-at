@@ -1,0 +1,73 @@
+import raw, raw.ecs_world_t as World, raw.ecs_entity_t as Entity
+import each, registration, operations, metaNative as meta, string
+
+structure SchemaError:
+    name: registration.RegistrationName
+
+function initialize(data: ~Void@, count: I32,
+                    info: raw.ecs_type_info_t@) => Void:
+    size := @info.size
+    if @info.hooks.ctx == 0:
+        string.memset(data, 0, CSize(I64(size) * count))
+    else:
+        bytes := ~U8@(data)
+        for i from 0 to count:
+            string.memcpy(bytes + I64(i) * size, @info.hooks.ctx, CSize(size))
+
+# The first registration installs the hooks. If non-null, value must point
+# to a T that remains alive for the world’s lifetime and can be byte-copied.
+function define(world: ~World@, T: Type, value: ~Void@,
+                remove: raw.ecs_iter_action_t) => Entity:
+    c := each.component(T)
+    existing := each.lookupRegistration(world, c.name)?
+    id := each.register(world, c)?
+    if existing == 0:
+        hooks: raw.ecs_type_hooks_t := {
+            ctor = initialize, ctx = value, on_remove = remove
+        }
+        raw.ecs_set_hooks_id(world, id, &hooks)
+    id
+
+# The removal hook's first field contains the T values being removed.
+function removedValues(it: ~raw.ecs_iter_t@, T: Type) => ~Void@:
+    raw.ecs_field_w_size(it, CSize(sizeof(T)), 0)
+
+function member(world: ~World@, id: Entity, name: CChar@, kind: Entity,
+                count: I32) => Entity:
+    if world == 0 or name == 0 or name[0] == 0 or count < 0:
+        throw operations.InvalidArgument{"schema.member"}
+    if id == 0 or not raw.ecs_is_alive(world, id):
+        throw operations.InvalidEntity{id}
+    if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
+        throw operations.InvalidArgument{"member type has no storage"}
+    existing := meta.ecs_struct_get_member(world, id, name)
+    if existing == 0:
+        m: meta.ecs_member_t := {name = name, type = kind, count = count}
+        if meta.ecs_struct_add_member(world, id, &m) != 0:
+            throw SchemaError{registration.snapshot(name)}
+    else:
+        if @existing.type != kind or @existing.count != count:
+            throw SchemaError{registration.snapshot(name)}
+    id
+
+function vector(world: ~World@, name: CChar@, kind: Entity) => Entity:
+    id := each.lookupRegistration(world, name)?
+    if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
+        throw operations.InvalidArgument{"vector element type has no storage"}
+    if id != 0:
+        info := meta.EcsVector@(raw.ecs_get_id(world, id, meta.FLECS_IDEcsVectorID_))
+        if info == 0 or @info.type != kind:
+            throw SchemaError{registration.snapshot(name)}
+        id
+    else:
+        entity := each.namedEntity(world, name, false)?
+        desc: meta.ecs_vector_desc_t := {entity = entity, type = kind}
+        result := meta.ecs_vector_init(world, &desc)
+        if result == 0:
+            raw.ecs_delete(world, entity)
+            throw SchemaError{registration.snapshot(name)}
+        result
+
+# Append one uninitialized T to a vector whose element type is T.
+function appendElement(v: ~meta.ecs_vec_t@, T: Type) => ~Void@:
+    meta.ecs_vec_append(0, v, I32(sizeof(T)))

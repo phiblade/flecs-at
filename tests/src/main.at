@@ -1,2 +1,2 @@
-import checks, surface
-0 if checks.check()? and surface.check()? else 1
+import checks, surface, schemaCheck
+0 if checks.check()? and surface.check()? and schemaCheck.check()? else 1
