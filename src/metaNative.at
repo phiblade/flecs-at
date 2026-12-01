@@ -1,0 +1,37 @@
+header "flecs.h"
+import raw.ecs_world_t as World, raw.ecs_entity_t as Entity
+
+type ecs_vec_t:
+    array: ~Void~@
+    count: ~I32
+
+type ecs_member_t:
+    name: CChar@
+    type: Entity
+    count: I32
+
+type ecs_vector_desc_t:
+    entity: Entity
+    type: Entity
+
+function ecs_struct_add_member(world: ~World@, id: Entity,
+                               data: ecs_member_t@) => CInt
+function ecs_struct_get_member(world: ~World@, id: Entity,
+                               name: CChar@) => ~ecs_member_t@
+function ecs_vector_init(world: ~World@, desc: ecs_vector_desc_t@) => Entity
+type EcsVector:
+    type: Entity
+
+FLECS_IDEcsVectorID_: Entity
+FLECS_IDecs_f32_tID_: Entity
+FLECS_IDecs_i64_tID_: Entity
+FLECS_IDecs_u32_tID_: Entity
+FLECS_IDecs_u64_tID_: Entity
+FLECS_IDecs_bool_tID_: Entity
+FLECS_IDecs_char_tID_: Entity
+FLECS_IDecs_entity_tID_: Entity
+FLECS_IDecs_byte_tID_: Entity
+
+type ecs_allocator_t
+function ecs_vec_append(a: ~ecs_allocator_t@, v: ~ecs_vec_t@,
+                        size: I32) => ~Void@

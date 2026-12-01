@@ -1,4 +1,6 @@
 import raw
+import schema
+import metaNative.ecs_vec_t as Vector
 import operations.world, operations.close, operations.entity, operations.named, operations.query, operations.requireVar
 import operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory
 import operations.WorldCreationFailed, operations.WorldCloseFailed, operations.EntityCreationFailed
@@ -58,6 +60,14 @@ import raw.ecs_world_info_t as WorldInfo
 import raw.ecs_world_t as World
 
 # Built-in Flecs IDs and diagnostic codes.
+import metaNative.FLECS_IDecs_f32_tID_ as F32Id
+import metaNative.FLECS_IDecs_i64_tID_ as I64Id
+import metaNative.FLECS_IDecs_u32_tID_ as U32Id
+import metaNative.FLECS_IDecs_u64_tID_ as U64Id
+import metaNative.FLECS_IDecs_bool_tID_ as BoolId
+import metaNative.FLECS_IDecs_char_tID_ as CharId
+import metaNative.FLECS_IDecs_entity_tID_ as EntityId
+import metaNative.FLECS_IDecs_byte_tID_ as ByteId
 import raw.FLECS_TERM_COUNT_MAX as MaxTerms
 import raw.ECS_INVALID_PARAMETER as InvalidParameterCode
 import raw.ECS_INVALID_OPERATION as InvalidOperationCode

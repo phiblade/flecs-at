@@ -100,10 +100,14 @@ type ecs_table_record_t
 type ecs_table_t
 type ecs_term_ref_t
 type ecs_term_t
-type ecs_type_hooks_t
+type ecs_type_hooks_t:
+    ctor: ecs_xtor_t
+    on_remove: ecs_iter_action_t
+    ctx: ~Void@
 type ecs_type_info_t:
     size: ~ecs_size_t
     alignment: ~ecs_size_t
+    hooks: ~ecs_type_hooks_t
 type ecs_type_t
 type ecs_value_t:
     type: ~ecs_entity_t
@@ -111,6 +115,7 @@ type ecs_value_t:
 type ecs_var_t
 type ecs_world_info_t
 type ecs_world_t
+type ecs_xtor_t = (~Void@, I32, ecs_type_info_t@) => Void
 
 EcsAlias: ecs_entity_t
 EcsAny: ecs_entity_t

@@ -1,0 +1,26 @@
+import flecs, flecs.schema as schema, flecs.World
+
+structure Counter:
+    value: I64
+
+initial: ~Counter := {7}
+
+function definitions(world: ~World@) => Bool:
+    counter := schema.define(world, Counter, &initial, 0)?
+    schema.member(world, counter, "value", flecs.I64Id, 0)?
+    schema.member(world, counter, "value", flecs.I64Id, 0)?
+    changed := schema.member(world, counter, "value", flecs.U32Id, 0) ?:
+        schema.SchemaError: 0
+    counters := schema.vector(world, "Counters", counter)?
+    same := schema.vector(world, "Counters", counter)?
+    conflict := schema.vector(world, "Counters", flecs.I64Id) ?:
+        schema.SchemaError: 0
+    entity := flecs.entity(world)?
+    flecs.add(world, entity, counter)?
+    c := Counter@(flecs.require(world, entity, flecs.component(Counter))?)
+    @c.value == 7 and changed == 0 and same == counters and conflict == 0
+
+function check() => Bool:
+    world := flecs.world()?
+    definitions(world) ?:
+        *: flecs.close(world)?
