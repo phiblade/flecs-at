@@ -1,6 +1,5 @@
 import raw
 import operations.world, operations.close, operations.entity, operations.named, operations.query, operations.requireVar
-import raw.ecs_progress as progress, raw.ecs_query_fini as closeQuery
 import operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory
 import operations.WorldCreationFailed, operations.WorldCloseFailed, operations.EntityCreationFailed
 import operations.QueryCreationFailed, operations.MissingQueryVariable, operations.InvalidEntity, operations.ComponentNotRegistered, operations.MissingComponent
@@ -9,3 +8,381 @@ import each.component, each.register, each.set, each.get, each.require, each.inp
 import registration.InvalidRegistrationName, registration.InvalidRegistrationContext, registration.InvalidComponentLayout
 import registration.ComponentSizeMismatch, registration.ComponentAlignmentMismatch, registration.RegistrationNameInUse
 import registration.InvalidSystemTerms, registration.InvalidRegistrationParameter, registration.RegistrationOutOfMemory, registration.RegistrationFailed
+import calls.OperationFailed, memory.freeString
+import access.Emplaced, access.QueryCursor, access.cursor, access.advance, access.closeCursor
+import access.requireColumn, access.mutableField, access.mutableBaseField, access.mutableFieldAt
+import flags.EcsIterProfile as ProfileIterator
+
+# Native types retain their identity across the convenience and C interfaces.
+import raw.ecs_build_info_t as BuildInfo
+import raw.ecs_bulk_desc_t as BulkDesc
+import raw.ecs_component_desc_t as ComponentDesc
+import raw.ecs_component_record_t as ComponentRecord
+import raw.ecs_ctx_free_t as FreeContext
+import raw.ecs_delete_empty_tables_desc_t as DeleteEmptyTablesDesc
+import raw.ecs_entities_t as Entities
+import raw.ecs_entity_desc_t as EntityDesc
+import raw.ecs_entity_t as Entity
+import raw.ecs_event_desc_t as EventDesc
+import raw.ecs_fini_action_t as FiniAction
+import raw.ecs_flags32_t as Flags32
+import raw.ecs_flags64_t as Flags64
+import raw.ecs_id_t as Id
+import raw.ecs_iter_action_t as IterAction
+import raw.ecs_iter_t as Iterator
+import raw.ecs_map_t as Map
+import raw.ecs_observer_desc_t as ObserverDesc
+import raw.ecs_observer_t as Observer
+import raw.ecs_pipeline_desc_t as PipelineDesc
+import raw.ecs_poly_t as Poly
+import raw.ecs_query_count_t as QueryCount
+import raw.ecs_query_desc_t as QueryDesc
+import raw.ecs_query_group_info_t as QueryGroupInfo
+import raw.ecs_query_t as Query
+import raw.ecs_ref_t as Ref
+import raw.ecs_size_t as Size
+import raw.ecs_strbuf_t as StringBuffer
+import raw.ecs_system_desc_t as SystemDesc
+import raw.ecs_system_t as System
+import raw.ecs_table_range_t as TableRange
+import raw.ecs_table_record_t as TableRecord
+import raw.ecs_table_t as Table
+import raw.ecs_term_ref_t as TermRef
+import raw.ecs_term_t as QueryTerm
+import raw.ecs_type_hooks_t as TypeHooks
+import raw.ecs_type_info_t as TypeInfo
+import raw.ecs_type_t as EntityType
+import raw.ecs_value_t as Value
+import raw.ecs_var_t as VariableInfo
+import raw.ecs_world_info_t as WorldInfo
+import raw.ecs_world_t as World
+
+# Built-in Flecs IDs and diagnostic codes.
+import raw.FLECS_TERM_COUNT_MAX as MaxTerms
+import raw.ECS_INVALID_PARAMETER as InvalidParameterCode
+import raw.ECS_INVALID_OPERATION as InvalidOperationCode
+import raw.ECS_NAME_IN_USE as NameInUseCode
+import raw.ECS_ALREADY_DEFINED as AlreadyDefinedCode
+import raw.ECS_OUT_OF_MEMORY as OutOfMemoryCode
+import raw.EcsAlias as Alias
+import raw.EcsAny as Any
+import raw.EcsCanToggle as CanToggle
+import raw.EcsChildOf as ChildOf
+import raw.EcsConstant as Constant
+import raw.EcsCopy as Copy
+import raw.EcsDelete as Delete
+import raw.EcsDependsOn as DependsOn
+import raw.EcsDisabled as Disabled
+import raw.EcsDontFragment as DontFragment
+import raw.EcsDontInherit as DontInherit
+import raw.EcsEmpty as Empty
+import raw.EcsExclusive as Exclusive
+import raw.EcsFlecs as Flecs
+import raw.EcsFlecsCore as FlecsCore
+import raw.EcsInherit as Inherit
+import raw.EcsInheritable as Inheritable
+import raw.EcsIsA as IsA
+import raw.EcsModule as Module
+import raw.EcsMonitor as Monitor
+import raw.EcsName as Name
+import raw.EcsNotQueryable as NotQueryable
+import raw.EcsObserver as BuiltinObserver
+import raw.EcsOnAdd as OnAdd
+import raw.EcsOnDelete as OnDelete
+import raw.EcsOnDeleteTarget as OnDeleteTarget
+import raw.EcsOnInstantiate as OnInstantiate
+import raw.EcsOnInstantiateChildren as OnInstantiateChildren
+import raw.EcsOnLoad as OnLoad
+import raw.EcsOnQueryCacheRevalidate as OnQueryCacheRevalidate
+import raw.EcsOnRemove as OnRemove
+import raw.EcsOnSet as OnSet
+import raw.EcsOnStart as OnStart
+import raw.EcsOnStore as OnStore
+import raw.EcsOnTableCreate as OnTableCreate
+import raw.EcsOnTableDelete as OnTableDelete
+import raw.EcsOnUpdate as OnUpdate
+import raw.EcsOnValidate as OnValidate
+import raw.EcsOrderedChildren as OrderedChildren
+import raw.EcsPairIsTag as PairIsTag
+import raw.EcsPanic as Panic
+import raw.EcsParentDepth as ParentDepth
+import raw.EcsPhase as Phase
+import raw.EcsPostFrame as PostFrame
+import raw.EcsPostLoad as PostLoad
+import raw.EcsPostUpdate as PostUpdate
+import raw.EcsPreFrame as PreFrame
+import raw.EcsPreStore as PreStore
+import raw.EcsPreUpdate as PreUpdate
+import raw.EcsPredEq as PredEq
+import raw.EcsPredLookup as PredLookup
+import raw.EcsPredMatch as PredMatch
+import raw.EcsPrefab as Prefab
+import raw.EcsQuery as BuiltinQuery
+import raw.EcsReflexive as Reflexive
+import raw.EcsRemove as Remove
+import raw.EcsScopeClose as ScopeClose
+import raw.EcsScopeOpen as ScopeOpen
+import raw.EcsSparse as Sparse
+import raw.EcsSymbol as Symbol
+import raw.EcsSystem as BuiltinSystem
+import raw.EcsThis as This
+import raw.EcsTransitive as Transitive
+import raw.EcsTraversable as Traversable
+import raw.EcsVariable as Variable
+import raw.EcsWildcard as Wildcard
+import raw.EcsWith as With
+import raw.EcsWorld as BuiltinWorld
+
+# Calls are alphabetized by their native symbol for comparison with flecs.h.
+import access.add
+import access.addPath
+import raw.ecs_atfini as onWorldClose
+import raw.ecs_auto_override_id as autoOverride
+import access.baseField
+import access.bulkInit
+import access.bulkEntitiesWithId
+import raw.ecs_children as children
+import raw.ecs_children_next as childrenNext
+import raw.ecs_children_w_rel as childrenWithRel
+import raw.ecs_clear as clear
+import calls.clone
+import calls.componentFromDesc
+import raw.ecs_count_id as countWith
+import raw.ecs_delete as delete
+import raw.ecs_delete_empty_tables as deleteEmptyTables
+import raw.ecs_delete_with as deleteWith
+import raw.ecs_dim as dim
+import raw.ecs_each_id as eachId
+import raw.ecs_each_next as eachNext
+import raw.ecs_emit as emit
+import access.emplaceId
+import raw.ecs_enable as enable
+import raw.ecs_enable_id as enableId
+import raw.ecs_enqueue as enqueue
+import access.ensureId
+import calls.entityFromDesc
+import calls.entityString
+import raw.ecs_exclusive_access_begin as exclusiveAccessBegin
+import raw.ecs_exclusive_access_end as exclusiveAccessEnd
+import raw.ecs_exists as exists
+import access.fieldAt
+import raw.ecs_field_column as fieldColumn
+import raw.ecs_field_id as fieldId
+import raw.ecs_field_is_readonly as fieldIsReadonly
+import raw.ecs_field_is_self as fieldIsSelf
+import raw.ecs_field_is_set as fieldIsSet
+import raw.ecs_field_is_writeonly as fieldIsWriteonly
+import raw.ecs_field_size as fieldSize
+import raw.ecs_field_src as fieldSrc
+import raw.ecs_field_stride as fieldStride
+import access.field
+import raw.ecs_frame_begin as frameBegin
+import raw.ecs_frame_end as frameEnd
+import raw.ecs_get_alive as aliveId
+import raw.ecs_get_binding_ctx as bindingContext
+import raw.ecs_get_build_info as getBuildInfo
+import raw.ecs_get_ctx as context
+import raw.ecs_get_depth as getDepth
+import raw.ecs_get_entities as getEntities
+import raw.ecs_get_entity as getEntity
+import raw.ecs_get_hooks_id as getHooksId
+import access.getId
+import raw.ecs_get_lookup_path as getLookupPath
+import raw.ecs_get_max_id as getMaxId
+import raw.ecs_get_mut_id as getMutableId
+import raw.ecs_get_name as name
+import raw.ecs_get_ordered_children as getOrderedChildren
+import raw.ecs_get_parent as parent
+import calls.entityPath
+import raw.ecs_get_path_w_sep_buf as appendEntityPath
+import raw.ecs_get_pipeline as getPipeline
+import raw.ecs_get_scope as getScope
+import access.getSparseId
+import access.getStage
+import raw.ecs_get_stage_count as getStageCount
+import raw.ecs_get_symbol as symbol
+import raw.ecs_get_table as getTable
+import raw.ecs_get_target as target
+import raw.ecs_get_target_for_id as getTargetForId
+import raw.ecs_get_type as getType
+import raw.ecs_get_type_info as typeInfo
+import raw.ecs_get_typeid as typeId
+import raw.ecs_get_version as getVersion
+import raw.ecs_get_world as worldOf
+import raw.ecs_get_world_info as getWorldInfo
+import raw.ecs_has_id as has
+import raw.ecs_id_flag_str as idFlagString
+import calls.parseId
+import raw.ecs_id_get_flags as idGetFlags
+import raw.ecs_id_in_use as idInUse
+import raw.ecs_id_is_any as idIsAny
+import raw.ecs_id_is_pair as idIsPair
+import raw.ecs_id_is_tag as idIsTag
+import raw.ecs_id_is_valid as idIsValid
+import raw.ecs_id_is_wildcard as idIsWildcard
+import raw.ecs_id_match as idMatch
+import calls.idString
+import raw.ecs_id_str_buf as appendIdString
+import calls.worldWithArgs
+import calls.insertValues
+import raw.ecs_is_alive as isAlive
+import raw.ecs_is_enabled_id as isEnabledId
+import raw.ecs_is_fini as isFini
+import raw.ecs_is_stage as isStage
+import raw.ecs_is_valid as isValid
+import raw.ecs_iter_changed as iterChanged
+import raw.ecs_iter_count as countEntities
+import raw.ecs_iter_fini as closeIterator
+import raw.ecs_iter_first as firstEntity
+import raw.ecs_iter_get_group as iterGetGroup
+import raw.ecs_iter_get_var as variable
+import raw.ecs_iter_get_var_as_range as variableRange
+import raw.ecs_iter_get_var_as_table as variableTable
+import raw.ecs_iter_get_var_count as variableCount
+import raw.ecs_iter_get_var_name as iterGetVarName
+import raw.ecs_iter_get_vars as iterGetVars
+import raw.ecs_iter_is_true as iteratorHasAny
+import raw.ecs_iter_next as iterNext
+import raw.ecs_iter_set_group as iterSetGroup
+import raw.ecs_iter_set_var as iterSetVar
+import raw.ecs_iter_set_var_as_range as iterSetVarAsRange
+import raw.ecs_iter_set_var_as_table as iterSetVarAsTable
+import raw.ecs_iter_skip as iterSkip
+import raw.ecs_iter_var_is_constrained as iterVarIsConstrained
+import raw.ecs_log_last_error as takeLastError
+import raw.ecs_lookup as lookup
+import raw.ecs_lookup_child as lookupChild
+import raw.ecs_lookup_path_w_sep as lookupPath
+import raw.ecs_lookup_symbol as lookupSymbol
+import raw.ecs_make_alive as makeAlive
+import raw.ecs_make_alive_id as makeAliveId
+import raw.ecs_make_pair as pair
+import raw.ecs_measure_frame_time as measureFrameTime
+import raw.ecs_measure_system_time as measureSystemTime
+import raw.ecs_merge as merge
+import calls.minimalWorld
+import raw.ecs_modified_id as modifiedId
+import access.entityFromPath
+import calls.newLowId
+import calls.entityWithId
+import calls.entityWithParent
+import calls.entityWithTable
+import raw.ecs_observer_get as observerGet
+import calls.observerFromDesc
+import calls.observerUpdate
+import raw.ecs_owns_id as owns
+import raw.ecs_page_iter as pageIter
+import raw.ecs_page_next as pageNext
+import calls.pipelineFromDesc
+import calls.pipelineUpdate
+import raw.ecs_progress as progress
+import calls.parseQueryArgs
+import raw.ecs_query_changed as queryChanged
+import raw.ecs_query_count as queryCount
+import raw.ecs_query_find_var as findVar
+import raw.ecs_query_fini as closeQuery
+import raw.ecs_query_get as queryGet
+import raw.ecs_query_get_cache_query as queryGetCacheQuery
+import raw.ecs_query_get_group_ctx as queryGroupContext
+import raw.ecs_query_get_group_info as queryGroupInfo
+import raw.ecs_query_get_groups as queryGetGroups
+import raw.ecs_query_has as queryHas
+import raw.ecs_query_has_range as queryHasRange
+import raw.ecs_query_has_table as queryHasTable
+import calls.queryFromDesc
+import raw.ecs_query_is_true as queryHasAny
+import raw.ecs_query_iter as iterate
+import raw.ecs_query_match_count as queryMatchCount
+import raw.ecs_query_next as next
+import calls.queryPlan
+import calls.queryPlanWithProfile
+import calls.queryPlans
+import calls.queryString
+import calls.queryUpdate
+import raw.ecs_query_var_is_entity as queryVarIsEntity
+import raw.ecs_query_var_name as queryVarName
+import raw.ecs_quit as quit
+import raw.ecs_readonly_begin as beginReadonly
+import raw.ecs_readonly_end as endReadonly
+import raw.ecs_ref_from_ptr as refFromPtr
+import raw.ecs_ref_get_id as refGetId
+import raw.ecs_ref_init_id as refInitId
+import raw.ecs_ref_modified_id as refModifiedId
+import raw.ecs_ref_update as refUpdate
+import raw.ecs_remove_all as removeAll
+import access.remove
+import raw.ecs_reset_clock as resetClock
+import raw.ecs_run as run
+import raw.ecs_run_aperiodic as runAperiodic
+import raw.ecs_run_pipeline as runPipeline
+import raw.ecs_run_post_frame as runPostFrame
+import raw.ecs_run_worker as runWorker
+import raw.ecs_search as search
+import raw.ecs_search_offset as searchOffset
+import raw.ecs_search_relation as searchRelation
+import raw.ecs_search_relation_for_entity as searchRelationForEntity
+import raw.ecs_set_alias as setAlias
+import raw.ecs_set_binding_ctx as setBindingContext
+import raw.ecs_set_child_order as setChildOrder
+import raw.ecs_set_ctx as setContext
+import raw.ecs_set_hooks_id as setHooksId
+import access.setId
+import raw.ecs_set_lookup_path as setLookupPath
+import calls.setName
+import raw.ecs_set_name_prefix as setNamePrefix
+import raw.ecs_set_pipeline as setPipeline
+import raw.ecs_set_scope as setScope
+import raw.ecs_set_stage_count as setStageCount
+import calls.setSymbol
+import raw.ecs_set_target_fps as setTargetFps
+import raw.ecs_set_task_threads as setTaskThreads
+import raw.ecs_set_threads as setThreads
+import raw.ecs_set_time_scale as setTimeScale
+import raw.ecs_set_version as setVersion
+import raw.ecs_should_quit as shouldQuit
+import raw.ecs_shrink as shrink
+import raw.ecs_stage_free as closeStage
+import raw.ecs_stage_get_id as stageGetId
+import raw.ecs_stage_is_readonly as stageIsReadonly
+import calls.newStage
+import raw.ecs_strip_generation as stripGeneration
+import raw.ecs_system_get as systemGet
+import calls.systemFromDesc
+import raw.ecs_system_set_group as systemSetGroup
+import calls.systemUpdate
+import calls.tableAddId
+import raw.ecs_table_clear_entities as tableClearEntities
+import raw.ecs_table_column_count as tableColumnCount
+import raw.ecs_table_column_to_type_index as tableColumnToTypeIndex
+import raw.ecs_table_count as tableCount
+import raw.ecs_table_entities as tableEntities
+import calls.tableFind
+import raw.ecs_table_get_column as tableGetColumn
+import raw.ecs_table_get_column_index as tableGetColumnIndex
+import raw.ecs_table_get_column_size as tableGetColumnSize
+import raw.ecs_table_get_depth as tableGetDepth
+import raw.ecs_table_get_id as tableGetId
+import raw.ecs_table_get_target as tableGetTarget
+import raw.ecs_table_get_type as tableGetType
+import raw.ecs_table_get_type_index as tableGetTypeIndex
+import raw.ecs_table_has_flags as tableHasFlags
+import raw.ecs_table_has_id as tableHasId
+import raw.ecs_table_has_traversable as tableHasTraversable
+import raw.ecs_table_is_locked as tableIsLocked
+import raw.ecs_table_lock as tableLock
+import calls.tableRemoveId
+import raw.ecs_table_size as tableSize
+import calls.tableString
+import raw.ecs_table_swap_rows as tableSwapRows
+import raw.ecs_table_type_to_column_index as tableTypeToColumnIndex
+import raw.ecs_table_unlock as tableUnlock
+import raw.ecs_term_is_initialized as termIsInitialized
+import raw.ecs_term_match_0 as termMatch0
+import raw.ecs_term_match_this as termMatchThis
+import raw.ecs_term_ref_is_set as termRefIsSet
+import calls.termString
+import calls.typeString
+import raw.ecs_using_task_threads as usingTaskThreads
+import raw.ecs_worker_iter as workerIter
+import raw.ecs_worker_next as workerNext
+import raw.ecs_world_get_flags as worldGetFlags

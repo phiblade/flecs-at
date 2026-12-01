@@ -1,9 +1,9 @@
-import flecs, flecs.raw as raw
+import flecs, flecs.World
 import movement.Position, movement.Velocity, movement.position, movement.velocity, movement.move
 
 type ReadPosition = Position@
 
-function moveOnce(world: ~raw.ecs_world_t@) => Bool:
+function moveOnce(world: ~World@) => Bool:
     flecs.register(world, position)?
     flecs.register(world, velocity)?
     terms := [flecs.inOut(position), flecs.input(velocity)]

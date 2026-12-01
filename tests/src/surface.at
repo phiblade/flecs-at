@@ -1,0 +1,66 @@
+import flecs, flecs.World, flecs.Entity, string
+
+structure Marker: value: I64
+structure Failed: message: CChar@
+
+function expect(ok: Bool, message: CChar@) => Bool:
+    unless ok: throw Failed{message}
+    true
+
+function inspect(world: ~World@, owner: Entity, query: ~flecs.Query@) => Bool:
+    cursor: ~flecs.QueryCursor := flecs.cursor(world, query)?
+    readFirst(&cursor, owner) ?: *: flecs.closeCursor(&cursor)
+
+function readFirst(cursor: ~flecs.QueryCursor@, owner: Entity) => Bool:
+    expect(flecs.advance(cursor), "expected one Marker row")?
+    it := &@cursor.iterator
+    field := Marker@(flecs.requireColumn(it, Marker, 0)?)
+    expect(@field.value == 17 and @it.entities[0] == owner, "wrong query field")?
+    denied := flecs.mutableField(it, Marker, 0) ?:
+        flecs.InvalidOperation: 0
+    expect(denied == 0, "read-only query yielded a writable field")?
+    # Leave the current batch active to exercise early cleanup.
+    true
+
+function checkWorld(world: ~World@) => Bool:
+    owner := flecs.named(world, "Owner")?
+    target := flecs.entity(world)?
+    marker := flecs.register(world, flecs.component(Marker))?
+    value: Marker := {17}
+    key := flecs.pair(marker, target)
+    expect(flecs.lookup(world, "Absent") == 0 and flecs.getId(world, owner, key)? == 0, "ordinary absence")?
+    flecs.setId(world, owner, key, Marker, &value)?
+    expect(flecs.has(world, owner, key) and flecs.target(world, owner, marker, 0) == target, "pair lookup")?
+    got := Marker@(flecs.getId(world, owner, key)?)
+    expect(@got.value == 17, "pair value")?
+    mismatch := flecs.setId(world, owner, key, U8, &value) ?:
+        flecs.InvalidArgument: 0
+    expect(mismatch == 0 and @got.value == 17, "rejected write changed stored value")?
+    flecs.remove(world, owner, key)?
+    expect(flecs.target(world, owner, marker, 0) == 0, "missing target")?
+    flecs.setId(world, owner, marker, Marker, &value)?
+    q := flecs.query(world, "[in] Marker")?
+    inspect(world, owner, q) ?: *: flecs.closeQuery(q)
+    named := flecs.entityPath(world, 0, owner, ".", 0)?
+    ok := string.strcmp(named, "Owner") == 0
+    flecs.freeString(named)
+    expect(ok, "allocated path")?
+    expect(flecs.bulkEntitiesWithId(world, marker, 0)? == 0, "empty bulk creation")?
+    bad := flecs.bulkEntitiesWithId(world, marker, -1) ?:
+        flecs.InvalidArgument: 0
+    expect(bad == 0, "negative bulk count")?
+    desc: flecs.QueryDesc := {expr = "[in] Marker"}
+    query := flecs.queryFromDesc(world, &desc)?
+    exhausted: ~flecs.QueryCursor := flecs.cursor(world, query)?
+    expect(flecs.advance(&exhausted), "first batch")?
+    expect(not flecs.advance(&exhausted) and not flecs.advance(&exhausted), "exhaustion is stable")?
+    flecs.closeCursor(&exhausted)
+    count := flecs.queryCount(query)
+    flecs.closeQuery(query)
+    expect(count.entities == 1, "descriptor query")?
+    flecs.quit(world)
+    expect(flecs.shouldQuit(world), "normal quit request")?
+
+function check() => Bool:
+    world := flecs.world()?
+    checkWorld(world) ?: *: flecs.close(world)?

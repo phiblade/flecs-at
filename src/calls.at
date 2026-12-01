@@ -1,0 +1,237 @@
+import raw, flags, operations as ops
+
+# Flecs only exposes a shared last-error slot. Capture it for descriptor setup
+# on the owning world, following the same rule as register() and query().
+structure OperationFailed: operation: CChar@; code: CInt
+
+function clone(world: ~raw.ecs_world_t@, dst: raw.ecs_entity_t, src: raw.ecs_entity_t, copyValue: CBool) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_clone"}
+    if src == 0 or not raw.ecs_is_alive(world, src): throw ops.InvalidEntity{src}
+    result := raw.ecs_clone(world, dst, src, copyValue)
+    if result == 0: throw OperationFailed{"ecs_clone", 0}
+    result
+
+function componentFromDesc(world: ~raw.ecs_world_t@, desc: raw.ecs_component_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_component_init"}
+    capture := ops.beginCreation(world, "ecs_component_init")?
+    result := raw.ecs_component_init(world, desc)
+    if result == 0: throw OperationFailed{"ecs_component_init", ops.failureCode("ecs_component_init", ops.lastCode(capture))?}
+    result
+
+function entityFromDesc(world: ~raw.ecs_world_t@, desc: raw.ecs_entity_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_entity_init"}
+    capture := ops.beginCreation(world, "ecs_entity_init")?
+    result := raw.ecs_entity_init(world, desc)
+    if result == 0: throw OperationFailed{"ecs_entity_init", ops.failureCode("ecs_entity_init", ops.lastCode(capture))?}
+    result
+
+function entityString(world: raw.ecs_world_t@, entity: raw.ecs_entity_t) => ~CChar@:
+    if world == 0: throw ops.InvalidArgument{"ecs_entity_str"}
+    result := raw.ecs_entity_str(world, entity)
+    if result == 0: throw OperationFailed{"ecs_entity_str", 0}
+    result
+
+function entityPath(world: raw.ecs_world_t@, parent: raw.ecs_entity_t, child: raw.ecs_entity_t, sep: CChar@, prefix: CChar@) => ~CChar@:
+    if world == 0: throw ops.InvalidArgument{"ecs_get_path_w_sep"}
+    result := raw.ecs_get_path_w_sep(world, parent, child, sep, prefix)
+    if result == 0: throw OperationFailed{"ecs_get_path_w_sep", 0}
+    result
+
+function parseId(world: raw.ecs_world_t@, expr: CChar@) => raw.ecs_id_t:
+    if world == 0 or expr == 0: throw ops.InvalidArgument{"ecs_id_from_str"}
+    result := raw.ecs_id_from_str(world, expr)
+    if result == 0: throw ops.InvalidArgument{"ecs_id_from_str"}
+    result
+
+function idString(world: raw.ecs_world_t@, component: raw.ecs_id_t) => ~CChar@:
+    if world == 0: throw ops.InvalidArgument{"ecs_id_str"}
+    result := raw.ecs_id_str(world, component)
+    if result == 0: throw OperationFailed{"ecs_id_str", 0}
+    result
+
+function worldWithArgs(argc: CInt, argv: ~CChar~@@) => ~raw.ecs_world_t@:
+    if argc < 0 or (argc > 0 and argv == 0): throw ops.InvalidArgument{"ecs_init_w_args"}
+    raw.ecs_log_last_error()
+    result := raw.ecs_init_w_args(argc, argv)
+    if result == 0: throw ops.WorldCreationFailed{ops.failureCode("ecs_init_w_args", raw.ecs_log_last_error())?}
+    result
+
+function insertValues(world: ~raw.ecs_world_t@, values: raw.ecs_value_t@) => raw.ecs_entity_t:
+    if values == 0: throw ops.InvalidArgument{"ecs_insert_w_values"}
+    capture := ops.beginCreation(world, "ecs_insert_w_values")?
+    result := raw.ecs_insert_w_values(world, values)
+    if result == 0: throw OperationFailed{"ecs_insert_w_values", ops.failureCode("ecs_insert_w_values", ops.lastCode(capture))?}
+    result
+
+function minimalWorld() => ~raw.ecs_world_t@:
+    raw.ecs_log_last_error()
+    result := raw.ecs_mini()
+    if result == 0: throw ops.WorldCreationFailed{ops.failureCode("ecs_mini", raw.ecs_log_last_error())?}
+    result
+
+function newLowId(world: ~raw.ecs_world_t@) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_new_low_id"}
+    result := raw.ecs_new_low_id(world)
+    if result == 0: throw OperationFailed{"ecs_new_low_id", 0}
+    result
+
+function entityWithId(world: ~raw.ecs_world_t@, component: raw.ecs_id_t) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_new_w_id"}
+    result := raw.ecs_new_w_id(world, component)
+    if result == 0: throw OperationFailed{"ecs_new_w_id", 0}
+    result
+
+function entityWithParent(world: ~raw.ecs_world_t@, parent: raw.ecs_entity_t, name: CChar@) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_new_w_parent"}
+    result := raw.ecs_new_w_parent(world, parent, name)
+    if result == 0: throw OperationFailed{"ecs_new_w_parent", 0}
+    result
+
+function entityWithTable(world: ~raw.ecs_world_t@, table: ~raw.ecs_table_t@) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_new_w_table"}
+    result := raw.ecs_new_w_table(world, table)
+    if result == 0: throw OperationFailed{"ecs_new_w_table", 0}
+    result
+
+function observerFromDesc(world: ~raw.ecs_world_t@, desc: raw.ecs_observer_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_observer_init"}
+    capture := ops.beginCreation(world, "ecs_observer_init")?
+    result := raw.ecs_observer_init(world, desc)
+    if result == 0: throw OperationFailed{"ecs_observer_init", ops.failureCode("ecs_observer_init", ops.lastCode(capture))?}
+    result
+
+function observerUpdate(world: ~raw.ecs_world_t@, observer: raw.ecs_entity_t, desc: raw.ecs_observer_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_observer_update"}
+    capture := ops.beginCreation(world, "ecs_observer_update")?
+    result := raw.ecs_observer_update(world, observer, desc)
+    if result == 0: throw OperationFailed{"ecs_observer_update", ops.failureCode("ecs_observer_update", ops.lastCode(capture))?}
+    result
+
+function pipelineFromDesc(world: ~raw.ecs_world_t@, desc: raw.ecs_pipeline_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_pipeline_init"}
+    capture := ops.beginCreation(world, "ecs_pipeline_init")?
+    result := raw.ecs_pipeline_init(world, desc)
+    if result == 0: throw OperationFailed{"ecs_pipeline_init", ops.failureCode("ecs_pipeline_init", ops.lastCode(capture))?}
+    result
+
+function pipelineUpdate(world: ~raw.ecs_world_t@, pipeline: raw.ecs_entity_t, desc: raw.ecs_pipeline_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_pipeline_update"}
+    capture := ops.beginCreation(world, "ecs_pipeline_update")?
+    result := raw.ecs_pipeline_update(world, pipeline, desc)
+    if result == 0: throw OperationFailed{"ecs_pipeline_update", ops.failureCode("ecs_pipeline_update", ops.lastCode(capture))?}
+    result
+
+function parseQueryArgs(query: ~raw.ecs_query_t@, it: ~raw.ecs_iter_t@, expr: CChar@) => CChar@:
+    if query == 0 or expr == 0 or it == 0: throw ops.InvalidArgument{"ecs_query_args_parse"}
+    result := raw.ecs_query_args_parse(query, it, expr)
+    if result == 0: throw ops.InvalidArgument{"ecs_query_args_parse"}
+    result
+
+function queryFromDesc(world: ~raw.ecs_world_t@, desc: raw.ecs_query_desc_t@) => ~raw.ecs_query_t@:
+    if desc == 0: throw ops.InvalidArgument{"ecs_query_init"}
+    capture := ops.beginCreation(world, "ecs_query_init")?
+    result := raw.ecs_query_init(world, desc)
+    if result == 0: throw OperationFailed{"ecs_query_init", ops.failureCode("ecs_query_init", ops.lastCode(capture))?}
+    result
+
+function queryPlan(query: raw.ecs_query_t@) => ~CChar@:
+    if query == 0: throw ops.InvalidArgument{"ecs_query_plan"}
+    result := raw.ecs_query_plan(query)
+    if result == 0: throw OperationFailed{"ecs_query_plan", 0}
+    result
+
+function queryPlanWithProfile(query: raw.ecs_query_t@, it: raw.ecs_iter_t@) => ~CChar@:
+    if query == 0: throw ops.InvalidArgument{"ecs_query_plan_w_profile"}
+    if it != 0 and (@it.flags & flags.EcsIterProfile) == 0: throw ops.InvalidArgument{"iterator profiling is disabled"}
+    result := raw.ecs_query_plan_w_profile(query, it)
+    if result == 0: throw OperationFailed{"ecs_query_plan_w_profile", 0}
+    result
+
+function queryPlans(query: raw.ecs_query_t@) => ~CChar@:
+    if query == 0: throw ops.InvalidArgument{"ecs_query_plans"}
+    result := raw.ecs_query_plans(query)
+    if result == 0: throw OperationFailed{"ecs_query_plans", 0}
+    result
+
+function queryString(query: raw.ecs_query_t@) => ~CChar@:
+    if query == 0: throw ops.InvalidArgument{"ecs_query_str"}
+    result := raw.ecs_query_str(query)
+    if result == 0: throw OperationFailed{"ecs_query_str", 0}
+    result
+
+function queryUpdate(world: ~raw.ecs_world_t@, entity: raw.ecs_entity_t, desc: raw.ecs_query_desc_t@) => ~raw.ecs_query_t@:
+    if desc == 0: throw ops.InvalidArgument{"ecs_query_update"}
+    capture := ops.beginCreation(world, "ecs_query_update")?
+    result := raw.ecs_query_update(world, entity, desc)
+    if result == 0: throw OperationFailed{"ecs_query_update", ops.failureCode("ecs_query_update", ops.lastCode(capture))?}
+    result
+
+function setName(world: ~raw.ecs_world_t@, entity: raw.ecs_entity_t, name: CChar@) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_set_name"}
+    result := raw.ecs_set_name(world, entity, name)
+    if result == 0: throw OperationFailed{"ecs_set_name", 0}
+    result
+
+function setSymbol(world: ~raw.ecs_world_t@, entity: raw.ecs_entity_t, symbol: CChar@) => raw.ecs_entity_t:
+    if world == 0: throw ops.InvalidArgument{"ecs_set_symbol"}
+    result := raw.ecs_set_symbol(world, entity, symbol)
+    if result == 0: throw OperationFailed{"ecs_set_symbol", 0}
+    result
+
+function newStage(world: ~raw.ecs_world_t@) => ~raw.ecs_world_t@:
+    if world == 0: throw ops.InvalidArgument{"ecs_stage_new"}
+    result := raw.ecs_stage_new(world)
+    if result == 0: throw OperationFailed{"ecs_stage_new", 0}
+    result
+
+function systemFromDesc(world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_system_init"}
+    capture := ops.beginCreation(world, "ecs_system_init")?
+    result := raw.ecs_system_init(world, desc)
+    if result == 0: throw OperationFailed{"ecs_system_init", ops.failureCode("ecs_system_init", ops.lastCode(capture))?}
+    result
+
+function systemUpdate(world: ~raw.ecs_world_t@, system: raw.ecs_entity_t, desc: raw.ecs_system_desc_t@) => raw.ecs_entity_t:
+    if desc == 0: throw ops.InvalidArgument{"ecs_system_update"}
+    capture := ops.beginCreation(world, "ecs_system_update")?
+    result := raw.ecs_system_update(world, system, desc)
+    if result == 0: throw OperationFailed{"ecs_system_update", ops.failureCode("ecs_system_update", ops.lastCode(capture))?}
+    result
+
+function tableAddId(world: ~raw.ecs_world_t@, table: ~raw.ecs_table_t@, component: raw.ecs_id_t) => ~raw.ecs_table_t@:
+    if world == 0: throw ops.InvalidArgument{"ecs_table_add_id"}
+    result := raw.ecs_table_add_id(world, table, component)
+    if result == 0: throw OperationFailed{"ecs_table_add_id", 0}
+    result
+
+function tableFind(world: ~raw.ecs_world_t@, ids: raw.ecs_id_t@, idCount: I32) => ~raw.ecs_table_t@:
+    if world == 0 or idCount < 0 or (idCount > 0 and ids == 0): throw ops.InvalidArgument{"ecs_table_find"}
+    for i from 1 to idCount:
+        if ids[i - 1] >= ids[i]: throw ops.InvalidArgument{"ecs_table_find requires sorted, distinct IDs"}
+    result := raw.ecs_table_find(world, ids, idCount)
+    if result == 0: throw OperationFailed{"ecs_table_find", 0}
+    result
+
+function tableRemoveId(world: ~raw.ecs_world_t@, table: ~raw.ecs_table_t@, component: raw.ecs_id_t) => ~raw.ecs_table_t@:
+    if world == 0: throw ops.InvalidArgument{"ecs_table_remove_id"}
+    result := raw.ecs_table_remove_id(world, table, component)
+    if result == 0: throw OperationFailed{"ecs_table_remove_id", 0}
+    result
+
+function tableString(world: raw.ecs_world_t@, table: raw.ecs_table_t@) => ~CChar@:
+    if world == 0: throw ops.InvalidArgument{"ecs_table_str"}
+    result := raw.ecs_table_str(world, table)
+    if result == 0: throw OperationFailed{"ecs_table_str", 0}
+    result
+
+function termString(world: raw.ecs_world_t@, term: raw.ecs_term_t@) => ~CChar@:
+    if world == 0 or term == 0: throw ops.InvalidArgument{"ecs_term_str"}
+    result := raw.ecs_term_str(world, term)
+    if result == 0: throw OperationFailed{"ecs_term_str", 0}
+    result
+
+function typeString(world: raw.ecs_world_t@, type: raw.ecs_type_t@) => ~CChar@:
+    if world == 0: throw ops.InvalidArgument{"ecs_type_str"}
+    result := raw.ecs_type_str(world, type)
+    if result == 0: throw OperationFailed{"ecs_type_str", 0}
+    result

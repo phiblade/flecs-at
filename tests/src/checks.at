@@ -1,4 +1,4 @@
-import flecs, flecs.raw as raw, stdio, string
+import flecs, stdio, string
 
 structure Number: n: ~I64
 type WriteNumber = ~Number@
@@ -18,11 +18,11 @@ function twice(row: flecs.Row@) => Void:
     n := WriteNumber(flecs.write(row, counter))
     @n.n *= 2
 
-function value(world: raw.ecs_world_t@, e: raw.ecs_entity_t) => I64:
+function value(world: flecs.World@, e: flecs.Entity) => I64:
     p := ReadNumber(flecs.require(world, e, counter)?)
     @p.n
 
-function install(world: ~raw.ecs_world_t@, name: CChar@, reverse: Bool) => raw.ecs_entity_t:
+function install(world: ~flecs.World@, name: CChar@, reverse: Bool) => flecs.Entity:
     # The term array dies here, before the system ever runs.
     a := flecs.inOut(counter)
     b := flecs.input(amount)
@@ -36,11 +36,11 @@ function expect(ok: Bool, message: CChar@) => Bool throws CheckFailure:
     true
 
 # An unexpected success must fail a test that expects a particular exception.
-function rejects(world: ~raw.ecs_world_t@, component: flecs.Component) => Bool:
+function rejects(world: ~flecs.World@, component: flecs.Component) => Bool:
     flecs.register(world, component)?
     false
 
-function checkVariables(query: raw.ecs_query_t@) => Bool:
+function checkVariables(query: flecs.Query@) => Bool:
     expect(flecs.requireVar(query, "this")? == 0, "query variable index zero is valid")?
     expect(flecs.requireVar(query, "target")? > 0, "resolve the pair target")?
     missing := flecs.requireVar(query, "missing") ?:
@@ -48,21 +48,21 @@ function checkVariables(query: raw.ecs_query_t@) => Bool:
             -1 if string.strcmp(e.name.bytes, "missing") == 0 else -2
     expect(missing == -1, "report the missing query variable")?
 
-function scopedEntity(world: ~raw.ecs_world_t@, scope: raw.ecs_entity_t) => Bool:
+function scopedEntity(world: ~flecs.World@, scope: flecs.Entity) => Bool:
     child := flecs.named(world, "Child")?
-    expect(child == raw.ecs_lookup_child(world, scope, "Child"), "resolve names inside the current scope")?
+    expect(child == flecs.lookupChild(world, scope, "Child"), "resolve names inside the current scope")?
 
-function checkQuery(world: ~raw.ecs_world_t@) => Bool:
+function checkQuery(world: ~flecs.World@) => Bool:
     tag := flecs.named(world, "Relation")?
     expect(tag == flecs.named(world, "Relation")?, "find the existing named entity")?
-    previous := raw.ecs_set_scope(world, tag)
+    previous := flecs.setScope(world, tag)
     scopedEntity(world, tag) ?:
-        *: raw.ecs_set_scope(world, previous)
+        *: flecs.setScope(world, previous)
     query := flecs.query(world, "Relation($this, $target)")?
     checkVariables(query) ?:
         *: flecs.closeQuery(query)
 
-function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
+function exercise(first: ~flecs.World@, second: ~flecs.World@) => Bool:
     checkQuery(first)?
     a := flecs.register(first, counter)?
     b := flecs.register(first, amount)?
@@ -131,7 +131,7 @@ function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
     flecs.set(first, z, counter, 0) ?:
         flecs.InvalidArgument: rejectedAccess += 1
     gone := flecs.entity(first)?
-    raw.ecs_delete(first, gone)
+    flecs.delete(first, gone)
     flecs.get(first, gone, counter) ?:
         flecs.InvalidEntity: rejectedAccess += 1
     expect(rejectedAccess == 5, "distinguish invalid access from an absent component")?
@@ -144,7 +144,7 @@ function exercise(first: ~raw.ecs_world_t@, second: ~raw.ecs_world_t@) => Bool:
     expect(value(first, y)? == 14, "verify y after Add")?
     expect(value(first, z)? == 10, "verify unmatched z")?
     expect(value(second, w)? == 5, "verify w in the second world")?
-    raw.ecs_delete(first, aSystem)
+    flecs.delete(first, aSystem)
     terms := [flecs.inOut(counter)]
     doubled := flecs.onEach(first, "Double", terms, 1, twice)?
     flecs.progress(first, 0.25)
@@ -158,7 +158,7 @@ function report(failure: CheckFailure) => Bool:
     stdio.fputc(10, stdio.stderr)
     false
 
-function checkSecond(first: ~raw.ecs_world_t@) => Bool:
+function checkSecond(first: ~flecs.World@) => Bool:
     second := flecs.world()?
     exercise(first, second) ?:
         CheckFailure: (failure: CheckFailure) => report(failure)
