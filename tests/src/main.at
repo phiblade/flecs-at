@@ -1,2 +1,2 @@
-import checks
-0 if checks.check()? else 1
+import checks, surface
+0 if checks.check()? and surface.check()? else 1

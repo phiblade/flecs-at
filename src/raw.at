@@ -10,13 +10,20 @@ ECS_ALREADY_DEFINED: CInt
 ECS_OUT_OF_MEMORY: CInt
 
 type ecs_build_info_t
-type ecs_bulk_desc_t
+type ecs_bulk_desc_t:
+    entities: ~ecs_entity_t~@
+    count: ~I32
+    table: ~ecs_table_t~@
 type ecs_component_desc_t:
     entity: ~ecs_entity_t
     type: ~ecs_type_info_t
 type ecs_component_record_t
 type ecs_ctx_free_t = (~Void@) => Void
-type ecs_delete_empty_tables_desc_t
+type ecs_delete_empty_tables_desc_t:
+    clear_generation: ~U16
+    delete_generation: ~U16
+    time_budget_seconds: ~CDouble
+    offset: ~I32
 type ecs_entities_t:
     ids: ecs_entity_t@
     count: I32
@@ -27,7 +34,14 @@ type ecs_entity_desc_t:
     symbol: CChar~@
     use_low_id: ~CBool
 type ecs_entity_t = ecs_id_t
-type ecs_event_desc_t
+type ecs_event_desc_t:
+    event: ~ecs_entity_t
+    entity: ~ecs_entity_t
+    ids: ecs_type_t~@
+    offset: ~I32
+    count: ~I32
+    param: ~Void~@
+    const_param: Void~@
 type ecs_fini_action_t = (~ecs_world_t@, ~Void@) => Void
 type ecs_flags32_t = U32
 type ecs_flags64_t = U64
@@ -41,10 +55,21 @@ type ecs_iter_t:
     ctx: ~Void@
     field_count: I8
     row_fields: ecs_flags32_t
+    flags: ~ecs_flags32_t
+    query: ecs_query_t@
 type ecs_map_t
-type ecs_observer_desc_t
+type ecs_observer_desc_t:
+    entity: ~ecs_entity_t
+    query: ~ecs_query_desc_t
+    yield_existing: ~CBool
+    global_observer: ~CBool
+    callback: ~ecs_iter_action_t
+    ctx: ~Void~@
+    ctx_free: ~ecs_ctx_free_t
 type ecs_observer_t
-type ecs_pipeline_desc_t
+type ecs_pipeline_desc_t:
+    entity: ~ecs_entity_t
+    query: ~ecs_query_desc_t
 type ecs_poly_t = Void
 type ecs_query_count_t:
     results: I32
@@ -80,7 +105,9 @@ type ecs_type_info_t:
     size: ~ecs_size_t
     alignment: ~ecs_size_t
 type ecs_type_t
-type ecs_value_t
+type ecs_value_t:
+    type: ~ecs_entity_t
+    ptr: ~Void~@
 type ecs_var_t
 type ecs_world_info_t
 type ecs_world_t

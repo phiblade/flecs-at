@@ -1,0 +1,6 @@
+header "flecs.h"
+
+EcsIterIsValid: U32
+EcsIterProfile: U32
+EcsIdSparse: U32
+EcsIdOnInstantiateInherit: U32

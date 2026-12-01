@@ -11,6 +11,12 @@ from clang import cindex as c
 # dense component batches. C owns every byte of their layout, including fields
 # omitted here. Other records are opaque when they occur behind pointers.
 FIELDS = {
+    'ecs_bulk_desc_t': 'entities count table',
+    'ecs_delete_empty_tables_desc_t': 'clear_generation delete_generation time_budget_seconds offset',
+    'ecs_event_desc_t': 'event entity ids offset count param const_param',
+    'ecs_observer_desc_t': 'entity query yield_existing global_observer callback ctx ctx_free',
+    'ecs_pipeline_desc_t': 'entity query',
+    'ecs_value_t': 'type ptr',
     'ecs_entities_t': 'ids count alive_count',
     'ecs_query_count_t': 'results entities tables',
     'ecs_table_range_t': 'table offset count',
@@ -20,7 +26,7 @@ FIELDS = {
     'ecs_component_desc_t': 'entity type',
     'ecs_query_desc_t': 'expr flags',
     'ecs_system_desc_t': 'entity query phase callback ctx ctx_free',
-    'ecs_iter_t': 'world count entities delta_time ctx field_count row_fields',
+    'ecs_iter_t': 'world count entities delta_time ctx field_count row_fields flags query',
 }
 SCALARS = {
     'void': 'Void', '_Bool': 'CBool', 'char': 'CChar',
@@ -108,8 +114,8 @@ def generate(header, clang_args):
         for name in names.split():
             typ = fields[name]
             value = translate(typ, used)
-            descriptor = record.endswith('_desc_t') or record == 'ecs_type_info_t'
-            if descriptor and not typ.is_const_qualified():
+            descriptor = record.endswith('_desc_t') or record in ('ecs_type_info_t', 'ecs_value_t')
+            if (descriptor or (record == 'ecs_iter_t' and name == 'flags')) and not typ.is_const_qualified():
                 value = writable(value)
             lines.append(f'    {name}: {value}')
         declarations[record] = '\n'.join(lines)
