@@ -27,6 +27,7 @@ import each:
     component,
     register,
     set,
+    setAll,
     get,
     require,
     input,

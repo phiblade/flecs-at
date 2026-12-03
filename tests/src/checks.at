@@ -64,7 +64,25 @@ function checkQuery(world: ~flecs.World@) => Bool:
     checkVariables(query) ?:
         *: flecs.closeQuery(query)
 
+structure Stamina: value: I64
+structure Team: id: U8
+
+function checkBatch(world: ~flecs.World@) => Void:
+    stamina := flecs.component(Stamina)
+    team := flecs.component(Team)
+    flecs.register(world, stamina)?
+    actor := flecs.entity(world)?
+    partial := flecs.setAll(world, actor, {Stamina{7}, Team{2}}) ?:
+        flecs.ComponentNotRegistered: 0
+    saved := Stamina@(flecs.require(world, actor, stamina)?)
+    expect(partial == 0 and @saved.value == 7, "keep preceding batch writes")?
+    flecs.register(world, team)?
+    updated := flecs.setAll(world, actor, {Stamina{11}, Team{3}})?
+    group := Team@(flecs.require(world, actor, team)?)
+    expect(updated == actor and @group.id == 3, "set two component types")?
+
 function exercise(first: ~flecs.World@, second: ~flecs.World@) => Bool:
+    checkBatch(first)?
     checkQuery(first)?
     a := flecs.register(first, counter)?
     b := flecs.register(first, amount)?
