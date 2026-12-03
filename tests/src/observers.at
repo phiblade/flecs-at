@@ -18,4 +18,5 @@ exercise := (world: ~World@) =>
     e := flecs.entity(world)?
     flecs.add(world, e, tag)?
     flecs.remove(world, e, tag)?
-    seen == 1
+    nullDesc := flecs.onEvent(world, flecs.OnSet, 0) ?: flecs.InvalidArgument: 0
+    seen == 1 and nullDesc == 0

@@ -1,9 +1,14 @@
 import raw
+import operations
 import calls
 import observerNative
 
 # Register a descriptor for one Flecs event. Keeps query, callback and context intact.
 onEvent := (world: ~raw.ecs_world_t@, event: raw.ecs_entity_t,
             desc: ~raw.ecs_observer_desc_t@) =>
+    if world == 0 or desc == 0 or event == 0:
+        throw operations.InvalidArgument{"onEvent"}
+    unless raw.ecs_is_alive(world, event):
+        throw operations.InvalidEntity{event}
     observerNative.flecs_at_observer_event(desc, event)
     calls.observerFromDesc(world, desc)?
