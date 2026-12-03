@@ -451,3 +451,4 @@ import raw:
     ecs_worker_iter as workerIter,
     ecs_worker_next as workerNext,
     ecs_world_get_flags as worldGetFlags,
+import observe: onEvent

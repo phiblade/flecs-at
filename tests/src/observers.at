@@ -1,0 +1,22 @@
+import flecs
+import flecs: Iterator, World
+
+notice := (it: ~Iterator@): Void =>
+    seen := ~Int@(@it.ctx)
+    @seen += @it.count
+
+check := () =>
+    world := flecs.world()?
+    exercise(world) ?: *: flecs.close(world)?
+
+exercise := (world: ~World@) =>
+    tag := flecs.named(world, "Observed")?
+    seen: ~Int := 0
+    desc: ~flecs.ObserverDesc := {query = {expr = "Observed"}, callback = notice,
+                                  ctx = &seen}
+    flecs.onEvent(world, flecs.OnAdd, &desc)?
+    e := flecs.entity(world)?
+    flecs.add(world, e, tag)?
+    flecs.remove(world, e, tag)?
+    nullDesc := flecs.onEvent(world, flecs.OnSet, 0) ?: flecs.InvalidArgument: 0
+    seen == 1 and nullDesc == 0

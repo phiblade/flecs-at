@@ -1,4 +1,5 @@
+import observers
 import checks
 import surface
 import schemaCheck
-0 if checks.check()? and surface.check()? and schemaCheck.check()? else 1
+0 if observers.check()? and checks.check()? and surface.check()? and schemaCheck.check()? else 1
