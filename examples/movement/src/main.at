@@ -1,5 +1,6 @@
-import flecs, flecs.World
-import movement.Position, movement.Velocity, movement.position, movement.velocity, movement.move
+import flecs
+import flecs: World
+import movement: Position, Velocity, position, velocity, move
 
 type ReadPosition = Position@
 

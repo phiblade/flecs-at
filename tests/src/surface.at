@@ -1,4 +1,6 @@
-import flecs, flecs.World, flecs.Entity, string
+import flecs
+import flecs: World, Entity
+import string
 
 structure Marker: value: I64
 structure Failed: message: CChar@
