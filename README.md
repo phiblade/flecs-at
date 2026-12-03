@@ -90,3 +90,5 @@ Use `LIBCLANG_FILE` to select the shared library and repeat `--clang-arg` for an
 Use `flecs.schema.define(world, T, defaults, onRemove)?` to register a component with optional defaults and a removal hook. Flecs copies the defaults into each new instance and borrows the default pointer for the world's lifetime. Pass zero for zero-initialization or an unused hook. Inside the callback, `flecs.schema.removedValues(it, T)` borrows the batch being removed.
 
 Register members in field order with `flecs.schema.member(world, id, name, kind, count)?`. Use zero for a scalar and the element count for a fixed array. `flecs.schema.vector(world, name, kind)?` describes an owned `flecs.Vector` field so Flecs can copy and destroy its elements.
+
+Use `onEvent(world, event, &desc)?` to register a single-event observer. Build with an ap release or checkout that supports package `include/` directories. Direct compiler invocations need `--cc-arg -I/path/to/flecs-at/include`.
