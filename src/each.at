@@ -98,6 +98,12 @@ function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Enti
     raw.ecs_set_id(world, entity, id, CSize(c.size), value)
     entity
 
+# Each field is a component value. Apply writes in order and propagate the first failure.
+function setAll(world: ~World@, entity: Entity, fields: Structure) => Entity:
+    for field in fieldsof(fields):
+        set(world, entity, component(typeof(field)), &field)?
+    entity
+
 function get(world: World@, entity: Entity, c: Component) => Void@:
     id := lookupComponent(world, entity, c)?
     raw.ecs_get_id(world, entity, id) if id != 0
