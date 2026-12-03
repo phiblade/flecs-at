@@ -4,7 +4,7 @@ import re
 
 root = Path(__file__).resolve().parents[1]
 src = root / "src"
-native = set(re.findall(r"^function (ecs_\w+)\(", (src / "raw.at").read_text(), re.M))
+native = set(re.findall(r"^(ecs_\w+) := \(", (src / "raw.at").read_text(), re.M))
 exports = {}
 source = re.sub(r"#.*", "", (src / "index.at").read_text())
 for statement in re.split(r"(?=^\S)", source, flags=re.M):
@@ -38,7 +38,7 @@ for symbol, name, suffix in rows:
             raise SystemExit(f"{name}: wrong alias or checked declaration")
     else:
         source = (src / f"{module}.at").read_text()
-        body = re.search(rf"^function {member}\(.*?(?=^function |^structure |\Z)", source, re.M | re.S)
+        body = re.search(rf"^{re.escape(member)} := \(.*?(?=^\w|\Z)", source, re.M | re.S)
         if not body or f"raw.{symbol}(" not in body.group():
             raise SystemExit(f"{module}.{member} no longer calls {symbol}")
 print(f"{len(rows)} Flecs operations covered")

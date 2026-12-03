@@ -1,9 +1,9 @@
 import flecs
 
-structure Position:
+struct Position:
     x: ~CFloat
     y: ~CFloat
-structure Velocity:
+struct Velocity:
     x: CFloat
     y: CFloat
 
@@ -13,7 +13,7 @@ velocity := flecs.component(Velocity)
 type WritePosition = ~Position@
 type ReadVelocity = Velocity@
 
-function move(row: flecs.Row@) => Void:
+move := (row: flecs.Row@): Void =>
     p := WritePosition(flecs.write(row, position))
     v := ReadVelocity(flecs.read(row, velocity))
     @p.x += @v.x * @row.dt

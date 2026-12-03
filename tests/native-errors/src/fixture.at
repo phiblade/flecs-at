@@ -9,14 +9,14 @@ entityNew: CInt := 3
 entityInit: CInt := 4
 queryInit: CInt := 5
 worldFini: CInt := 6
-function fail_native(operation: CInt, code: CInt) => Void
+fail_native := (operation: CInt, code: CInt): Void
 
-function attempt(world: ~raw.ecs_world_t@, component: flecs.Component, code: CInt) => Bool:
+attempt := (world: ~raw.ecs_world_t@, component: flecs.Component, code: CInt): Bool =>
     fail_native(componentInit, code)
     flecs.register(world, component)?
     false
 
-function registrations(world: ~raw.ecs_world_t@) => Bool:
+registrations := (world: ~raw.ecs_world_t@): Bool =>
     component: flecs.Component := {"Retry", 8, 8}
     noCode := attempt(world, component, 0) ?:
         flecs.RegistrationFailed: (e: flecs.RegistrationFailed) => e.code == 0 and string.strcmp(e.operation, "ecs_component_init") == 0
@@ -29,7 +29,7 @@ function registrations(world: ~raw.ecs_world_t@) => Bool:
     recovered := flecs.register(world, component)?
     noCode and unknown and memory and name and recovered != 0 and flecs.register(world, component)? == recovered
 
-function creations(world: ~raw.ecs_world_t@) => Bool:
+creations := (world: ~raw.ecs_world_t@): Bool =>
     caught: ~I64 := 0
     fail_native(entityNew, raw.ECS_OUT_OF_MEMORY)
     flecs.entity(world) ?:
@@ -51,10 +51,10 @@ function creations(world: ~raw.ecs_world_t@) => Bool:
         flecs.InvalidOperation: caught += 1
     caught == 3 and noCode and named == 0
 
-function checkWorld(world: ~raw.ecs_world_t@) => Bool:
+checkWorld := (world: ~raw.ecs_world_t@): Bool =>
     registrations(world)? and creations(world)?
 
-function check() => Bool:
+check := (): Bool =>
     caught: ~Bool := false
     fail_native(worldInit, 0)
     flecs.world() ?:

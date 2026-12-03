@@ -2,12 +2,12 @@ import flecs
 import flecs.schema as schema
 import flecs: World
 
-structure Counter:
+struct Counter:
     value: I64
 
 initial: ~Counter := {7}
 
-function definitions(world: ~World@) => Bool:
+definitions := (world: ~World@): Bool =>
     counter := schema.define(world, Counter, &initial, 0)?
     schema.member(world, counter, "value", flecs.I64Id, 0)?
     schema.member(world, counter, "value", flecs.I64Id, 0)?
@@ -22,7 +22,7 @@ function definitions(world: ~World@) => Bool:
     c := Counter@(flecs.require(world, entity, flecs.component(Counter))?)
     @c.value == 7 and changed == 0 and same == counters and conflict == 0
 
-function check() => Bool:
+check := (): Bool =>
     world := flecs.world()?
     definitions(world) ?:
         *: flecs.close(world)?
