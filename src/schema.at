@@ -6,11 +6,11 @@ import operations
 import metaNative as meta
 import string
 
-structure SchemaError:
+struct SchemaError:
     name: registration.RegistrationName
 
-function initialize(data: ~Void@, count: I32,
-                    info: raw.ecs_type_info_t@) => Void:
+initialize := (data: ~Void@, count: I32,
+               info: raw.ecs_type_info_t@): Void =>
     size := @info.size
     if @info.hooks.ctx == 0:
         string.memset(data, 0, CSize(I64(size) * count))
@@ -21,8 +21,8 @@ function initialize(data: ~Void@, count: I32,
 
 # The first registration installs the hooks. If non-null, value must point
 # to a T that remains alive for the world’s lifetime and can be byte-copied.
-function define(world: ~World@, T: Type, value: ~Void@,
-                remove: raw.ecs_iter_action_t) => Entity:
+define := (world: ~World@, T: Type, value: ~Void@,
+           remove: raw.ecs_iter_action_t): Entity =>
     c := each.component(T)
     existing := each.lookupRegistration(world, c.name)?
     id := each.register(world, c)?
@@ -34,11 +34,11 @@ function define(world: ~World@, T: Type, value: ~Void@,
     id
 
 # The removal hook's first field contains the T values being removed.
-function removedValues(it: ~raw.ecs_iter_t@, T: Type) => ~Void@:
+removedValues := (it: ~raw.ecs_iter_t@, T: Type): ~Void@ =>
     raw.ecs_field_w_size(it, CSize(sizeof(T)), 0)
 
-function member(world: ~World@, id: Entity, name: CChar@, kind: Entity,
-                count: I32) => Entity:
+member := (world: ~World@, id: Entity, name: CChar@, kind: Entity,
+           count: I32): Entity =>
     if world == 0 or name == 0 or name[0] == 0 or count < 0:
         throw operations.InvalidArgument{"schema.member"}
     if id == 0 or not raw.ecs_is_alive(world, id):
@@ -55,7 +55,7 @@ function member(world: ~World@, id: Entity, name: CChar@, kind: Entity,
             throw SchemaError{registration.snapshot(name)}
     id
 
-function vector(world: ~World@, name: CChar@, kind: Entity) => Entity:
+vector := (world: ~World@, name: CChar@, kind: Entity): Entity =>
     id := each.lookupRegistration(world, name)?
     if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
         throw operations.InvalidArgument{"vector element type has no storage"}
@@ -74,5 +74,5 @@ function vector(world: ~World@, name: CChar@, kind: Entity) => Entity:
         result
 
 # Append one uninitialized T to a vector whose element type is T.
-function appendElement(v: ~meta.ecs_vec_t@, T: Type) => ~Void@:
+appendElement := (v: ~meta.ecs_vec_t@, T: Type): ~Void@ =>
     meta.ecs_vec_append(0, v, I32(sizeof(T)))

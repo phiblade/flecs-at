@@ -5,10 +5,10 @@ An At binding for Flecs with a prototype API for running a regular At function o
 ```text
 import flecs
 
-structure Position:
+struct Position:
     x: ~CFloat
     y: ~CFloat
-structure Velocity:
+struct Velocity:
     x: CFloat
     y: CFloat
 
@@ -18,7 +18,7 @@ velocity := flecs.component(Velocity)
 type WritePosition = ~Position@
 type ReadVelocity = Velocity@
 
-function move(row: flecs.Row@) => Void:
+move := (row: flecs.Row@): Void =>
     p := WritePosition(flecs.write(row, position))
     v := ReadVelocity(flecs.read(row, velocity))
     @p.x += @v.x * @row.dt
@@ -39,7 +39,7 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 ## Run it
 
-Use an At compiler with compile-time `Structure` parameters, `fieldsof`, `typeof` and native header bindings. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler](https://github.com/phiblade/at) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+Use At revision `d517191` or later for the unified function and callback declarations. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/d517191ae445bf4ded74eaff064f6b5e50d48d7a) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 From this checkout, build and run the example or the integration checks. The native-error fixture also checks the error-code mapping, stale diagnostics, and retry after failure.
 

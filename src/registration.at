@@ -2,26 +2,26 @@ import raw
 import string
 
 # Exceptions can outlive the world and the caller's name buffer.
-structure RegistrationName: bytes: ~CChar[64]
+struct RegistrationName: bytes: ~CChar[64]
 
-function snapshot(name: CChar@) => RegistrationName:
+snapshot := (name: CChar@): RegistrationName =>
     saved: ~RegistrationName := {}
     if name != 0: string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
     saved
 
-structure InvalidRegistrationName: name: RegistrationName
-structure InvalidRegistrationContext: reason: CChar@
-structure InvalidComponentLayout: size: I64; alignment: I64
-structure ComponentSizeMismatch: name: RegistrationName; registered: I64; requested: I64
-structure ComponentAlignmentMismatch: name: RegistrationName; registered: I64; requested: I64
-structure RegistrationNameInUse: name: RegistrationName; code: CInt
-structure InvalidSystemTerms: reason: CChar@
-structure InvalidRegistrationParameter: operation: CChar@
-structure RegistrationOutOfMemory: operation: CChar@
-structure RegistrationFailed: operation: CChar@; code: CInt
+struct InvalidRegistrationName: name: RegistrationName
+struct InvalidRegistrationContext: reason: CChar@
+struct InvalidComponentLayout: size: I64; alignment: I64
+struct ComponentSizeMismatch: name: RegistrationName; registered: I64; requested: I64
+struct ComponentAlignmentMismatch: name: RegistrationName; registered: I64; requested: I64
+struct RegistrationNameInUse: name: RegistrationName; code: CInt
+struct InvalidSystemTerms: reason: CChar@
+struct InvalidRegistrationParameter: operation: CChar@
+struct RegistrationOutOfMemory: operation: CChar@
+struct RegistrationFailed: operation: CChar@; code: CInt
 
 # The code is read immediately after failure, before any cleanup calls.
-function nativeFailure(operation: CChar@, name: CChar@, code: CInt) => raw.ecs_entity_t:
+nativeFailure := (operation: CChar@, name: CChar@, code: CInt): raw.ecs_entity_t =>
     if code == raw.ECS_NAME_IN_USE or code == raw.ECS_ALREADY_DEFINED:
         throw RegistrationNameInUse{snapshot(name), code}
     if code == raw.ECS_INVALID_PARAMETER: throw InvalidRegistrationParameter{operation}

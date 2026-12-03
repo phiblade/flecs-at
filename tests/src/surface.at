@@ -2,18 +2,18 @@ import flecs
 import flecs: World, Entity
 import string
 
-structure Marker: value: I64
-structure Failed: message: CChar@
+struct Marker: value: I64
+struct Failed: message: CChar@
 
-function expect(ok: Bool, message: CChar@) => Bool:
+expect := (ok: Bool, message: CChar@): Bool =>
     unless ok: throw Failed{message}
     true
 
-function inspect(world: ~World@, owner: Entity, query: ~flecs.Query@) => Bool:
+inspect := (world: ~World@, owner: Entity, query: ~flecs.Query@): Bool =>
     cursor: ~flecs.QueryCursor := flecs.cursor(world, query)?
     readFirst(&cursor, owner) ?: *: flecs.closeCursor(&cursor)
 
-function readFirst(cursor: ~flecs.QueryCursor@, owner: Entity) => Bool:
+readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool =>
     expect(flecs.advance(cursor), "expected one Marker row")?
     it := &@cursor.iterator
     field := Marker@(flecs.requireColumn(it, Marker, 0)?)
@@ -24,7 +24,7 @@ function readFirst(cursor: ~flecs.QueryCursor@, owner: Entity) => Bool:
     # Leave the current batch active to exercise early cleanup.
     true
 
-function checkWorld(world: ~World@) => Bool:
+checkWorld := (world: ~World@): Bool =>
     owner := flecs.named(world, "Owner")?
     target := flecs.entity(world)?
     marker := flecs.register(world, flecs.component(Marker))?
@@ -63,6 +63,6 @@ function checkWorld(world: ~World@) => Bool:
     flecs.quit(world)
     expect(flecs.shouldQuit(world), "normal quit request")?
 
-function check() => Bool:
+check := (): Bool =>
     world := flecs.world()?
     checkWorld(world) ?: *: flecs.close(world)?

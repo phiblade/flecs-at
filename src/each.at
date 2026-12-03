@@ -7,38 +7,38 @@ type World = raw.ecs_world_t
 type Entity = raw.ecs_entity_t
 type Bytes = ~U8@
 
-structure Component:
+struct Component:
     name: CChar@
     size: I64
     alignment: I64
 
-function component(T: Type) => Component: {nameof(T), sizeof(T), alignof(T)}
+component := (T: Type): Component => {nameof(T), sizeof(T), alignof(T)}
 
-structure Term:
+struct Term:
     component: Component
     writable: Bool
 
-function input(c: Component) => Term: {c, false}
-function inOut(c: Component) => Term: {c, true}
+input := (c: Component): Term => {c, false}
+inOut := (c: Component): Term => {c, true}
 
 # A component description denotes a plain root name in whichever world uses it.
-function validName(name: CChar@) => Bool:
+validName := (name: CChar@): Bool =>
     if name == 0 or name[0] == 0 or (name[0] >= 48 and name[0] <= 57): false
     else: string.strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == string.strlen(name)
 
-function validLayout(c: Component) => Bool:
+validLayout := (c: Component): Bool =>
     fits := c.size > 0 and c.size <= 2147483647
     powerOfTwo := c.alignment > 0 and (c.alignment & (c.alignment - 1)) == 0
     fits and powerOfTwo and c.size % c.alignment == 0
 
-function componentId(world: World@, c: Component) => Entity:
+componentId := (world: World@, c: Component): Entity =>
     id := raw.ecs_lookup_child(world, 0, c.name)
     if id == 0: 0
     else:
         info := raw.ecs_get_type_info(world, id)
         id if info != 0 and @info.size == c.size and @info.alignment == c.alignment
 
-function lookupRegistration(world: World@, name: CChar@) => Entity:
+lookupRegistration := (world: World@, name: CChar@): Entity =>
     if world == 0: throw err.InvalidRegistrationContext{"null world"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world): throw err.InvalidRegistrationContext{"registration requires a writable world"}
     unless validName(name): throw err.InvalidRegistrationName{err.snapshot(name)}
@@ -46,7 +46,7 @@ function lookupRegistration(world: World@, name: CChar@) => Entity:
     raw.ecs_lookup_child(world, 0, name)
 
 # Reserve the ID first so rollback only ever deletes our own entity.
-function namedEntity(world: ~World@, name: CChar@, low: Bool) => Entity:
+namedEntity := (world: ~World@, name: CChar@, low: Bool): Entity =>
     raw.ecs_log_last_error()
     id := raw.ecs_new_low_id(world) if low else raw.ecs_new(world)
     if id == 0: err.nativeFailure("allocate entity ID", name, raw.ecs_log_last_error())?
@@ -58,14 +58,14 @@ function namedEntity(world: ~World@, name: CChar@, low: Bool) => Entity:
         err.nativeFailure("ecs_entity_init", name, code)?
     id
 
-function checkedLayout(world: World@, existing: Entity, c: Component) => Entity:
+checkedLayout := (world: World@, existing: Entity, c: Component): Entity =>
     info := raw.ecs_get_type_info(world, existing)
     if info == 0: throw err.RegistrationNameInUse{err.snapshot(c.name), 0}
     if @info.size != c.size: throw err.ComponentSizeMismatch{err.snapshot(c.name), @info.size, c.size}
     if @info.alignment != c.alignment: throw err.ComponentAlignmentMismatch{err.snapshot(c.name), @info.alignment, c.alignment}
     existing
 
-function register(world: ~World@, c: Component) => Entity:
+register := (world: ~World@, c: Component): Entity =>
     existing := lookupRegistration(world, c.name)?
     unless validLayout(c): throw err.InvalidComponentLayout{c.size, c.alignment}
     if existing != 0: checkedLayout(world, existing, c)?
@@ -82,7 +82,7 @@ function register(world: ~World@, c: Component) => Entity:
             err.nativeFailure("ecs_component_init", c.name, code)?
         component
 
-function lookupComponent(world: World@, entity: Entity, c: Component) => Entity:
+lookupComponent := (world: World@, entity: Entity, c: Component): Entity =>
     if world == 0: throw ops.InvalidArgument{"component access requires a world"}
     if entity == 0 or not raw.ecs_is_alive(world, entity): throw ops.InvalidEntity{entity}
     unless validName(c.name): throw err.InvalidRegistrationName{err.snapshot(c.name)}
@@ -90,7 +90,7 @@ function lookupComponent(world: World@, entity: Entity, c: Component) => Entity:
     id := raw.ecs_lookup_child(world, 0, c.name)
     checkedLayout(world, id, c)? if id != 0
 
-function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Entity:
+set := (world: ~World@, entity: Entity, c: Component, value: Void@): Entity =>
     if value == 0: throw ops.InvalidArgument{"ecs_set_id requires a value"}
     id := lookupComponent(world, entity, c)?
     if id == 0: throw ops.ComponentNotRegistered{err.snapshot(c.name)}
@@ -99,34 +99,34 @@ function set(world: ~World@, entity: Entity, c: Component, value: Void@) => Enti
     entity
 
 # Each field is a component value. Apply writes in order and propagate the first failure.
-function setAll(world: ~World@, entity: Entity, fields: Structure) => Entity:
+setAll := (world: ~World@, entity: Entity, fields: Structure): Entity =>
     for field in fieldsof(fields):
         set(world, entity, component(typeof(field)), &field)?
     entity
 
-function get(world: World@, entity: Entity, c: Component) => Void@:
+get := (world: World@, entity: Entity, c: Component): Void@ =>
     id := lookupComponent(world, entity, c)?
     raw.ecs_get_id(world, entity, id) if id != 0
 
-function require(world: World@, entity: Entity, c: Component) => Void@:
+require := (world: World@, entity: Entity, c: Component): Void@ =>
     value := get(world, entity, c)?
     if value == 0: throw ops.MissingComponent{entity, err.snapshot(c.name)}
     value
 
 # Resolve the query once per table. The callback borrows its row and field pointers.
-structure Column:
+struct Column:
     component: Component
     data: Bytes
     writable: Bool
 
-structure Row:
+struct Row:
     entity: Entity
     dt: CFloat
     columns: Column@
     count: I64
     offset: I64
 
-function field(row: Row@, c: Component, writing: Bool) => ~Void@:
+field := (row: Row@, c: Component, writing: Bool): ~Void@ =>
     result: ~Void~@ := 0
     if c.name != 0:
         i: ~I64 := 0
@@ -138,18 +138,18 @@ function field(row: Row@, c: Component, writing: Bool) => ~Void@:
             i += 1
     result
 
-function read(row: Row@, c: Component) => Void@: field(row, c, false)
-function write(row: Row@, c: Component) => ~Void@: field(row, c, true)
+read := (row: Row@, c: Component): Void@ => field(row, c, false)
+write := (row: Row@, c: Component): ~Void@ => field(row, c, true)
 
-type Each = (Row@) => Void
-structure SystemContext: action: Each; installed: ~Bool
+type Each = (Row@): Void
+struct SystemContext: action: Each; installed: ~Bool
 type ContextPtr = SystemContext@
 
 # Flecs' default build has 32 terms. A batch uses scratch space on the stack.
 termLimit := 32
-structure Batch: columns: ~Column[termLimit]
+struct Batch: columns: ~Column[termLimit]
 
-function dispatch(it: ~raw.ecs_iter_t@) => Void:
+dispatch := (it: ~raw.ecs_iter_t@): Void =>
     batch: ~Batch := {}
     count := I64(@it.field_count)
     ok: ~Bool := count > 0 and count <= termLimit and @it.row_fields == 0
@@ -172,20 +172,20 @@ function dispatch(it: ~raw.ecs_iter_t@) => Void:
             row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n}
             @context.action(&row)
 
-function release(context: ~Void@) => Void:
+release := (context: ~Void@): Void =>
     # An unsuccessful ecs_system_init may already have called this destructor.
     state := ContextPtr(context)
     if @state.installed: free(context)
 
 # Build Flecs DSL from resolved numeric IDs. Each term fits 40 bytes including
 # its access mode, 20 decimal digits, "(self)", separator, and terminator.
-structure QueryText: bytes: ~CChar[termLimit * 40 + 1]
-function appendId(out: ~CChar@, id: Entity) => I64:
+struct QueryText: bytes: ~CChar[termLimit * 40 + 1]
+appendId := (out: ~CChar@, id: Entity): I64 =>
     n := appendId(out, id / 10) if id >= 10
     out[n] = CChar(48 + I64(id % 10))
     n + 1
 
-function queryText(world: World@, terms: Term@, count: I64, out: ~CChar@) => CChar@:
+queryText := (world: World@, terms: Term@, count: I64, out: ~CChar@): CChar@ =>
     end: ~I64 := 0
     for i from 0 to count:
         c := terms[i].component
@@ -209,7 +209,7 @@ function queryText(world: World@, terms: Term@, count: I64, out: ~CChar@) => CCh
         end += 6
     out
 
-function onEach(world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each) => Entity:
+onEach := (world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each): Entity =>
     existing := lookupRegistration(world, name)?
     if existing != 0: throw err.RegistrationNameInUse{err.snapshot(name), 0}
     if action == 0: throw err.InvalidRegistrationParameter{"missing onEach callback"}

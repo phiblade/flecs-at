@@ -2,7 +2,7 @@ import flecs
 import stdio
 import string
 
-structure Number: n: ~I64
+struct Number: n: ~I64
 type WriteNumber = ~Number@
 type ReadNumber = Number@
 counter: flecs.Component := {"Counter", sizeof(Number), alignof(Number)}
@@ -10,39 +10,39 @@ amount: flecs.Component := {"Amount", sizeof(Number), alignof(Number)}
 absent: flecs.Component := {"Absent", sizeof(Number), alignof(Number)}
 wrong: flecs.Component := {"Counter", 1, 1}
 
-function add(row: flecs.Row@) => Void:
+add := (row: flecs.Row@): Void =>
     dst := WriteNumber(flecs.write(row, counter))
     src := ReadNumber(flecs.read(row, amount))
     if flecs.write(row, amount) == 0 and flecs.read(row, absent) == 0 and flecs.read(row, wrong) == 0 and @row.entity != 0:
         @dst.n += @src.n
 
-function twice(row: flecs.Row@) => Void:
+twice := (row: flecs.Row@): Void =>
     n := WriteNumber(flecs.write(row, counter))
     @n.n *= 2
 
-function value(world: flecs.World@, e: flecs.Entity) => I64:
+value := (world: flecs.World@, e: flecs.Entity): I64 =>
     p := ReadNumber(flecs.require(world, e, counter)?)
     @p.n
 
-function install(world: ~flecs.World@, name: CChar@, reverse: Bool) => flecs.Entity:
+install := (world: ~flecs.World@, name: CChar@, reverse: Bool): flecs.Entity =>
     # The term array dies here, before the system ever runs.
     a := flecs.inOut(counter)
     b := flecs.input(amount)
     terms := [b, a] if reverse else [a, b]
     flecs.onEach(world, name, terms, 2, add)?
 
-structure CheckFailure: message: CChar@
+struct CheckFailure: message: CChar@
 
-function expect(ok: Bool, message: CChar@) => Bool throws CheckFailure:
+expect := (ok: Bool, message: CChar@): Bool throws CheckFailure =>
     if not ok: throw CheckFailure{message}
     true
 
 # An unexpected success must fail a test that expects a particular exception.
-function rejects(world: ~flecs.World@, component: flecs.Component) => Bool:
+rejects := (world: ~flecs.World@, component: flecs.Component): Bool =>
     flecs.register(world, component)?
     false
 
-function checkVariables(query: flecs.Query@) => Bool:
+checkVariables := (query: flecs.Query@): Bool =>
     expect(flecs.requireVar(query, "this")? == 0, "query variable index zero is valid")?
     expect(flecs.requireVar(query, "target")? > 0, "resolve the pair target")?
     missing := flecs.requireVar(query, "missing") ?:
@@ -50,11 +50,11 @@ function checkVariables(query: flecs.Query@) => Bool:
             -1 if string.strcmp(e.name.bytes, "missing") == 0 else -2
     expect(missing == -1, "report the missing query variable")?
 
-function scopedEntity(world: ~flecs.World@, scope: flecs.Entity) => Bool:
+scopedEntity := (world: ~flecs.World@, scope: flecs.Entity): Bool =>
     child := flecs.named(world, "Child")?
     expect(child == flecs.lookupChild(world, scope, "Child"), "resolve names inside the current scope")?
 
-function checkQuery(world: ~flecs.World@) => Bool:
+checkQuery := (world: ~flecs.World@): Bool =>
     tag := flecs.named(world, "Relation")?
     expect(tag == flecs.named(world, "Relation")?, "find the existing named entity")?
     previous := flecs.setScope(world, tag)
@@ -64,10 +64,10 @@ function checkQuery(world: ~flecs.World@) => Bool:
     checkVariables(query) ?:
         *: flecs.closeQuery(query)
 
-structure Stamina: value: I64
-structure Team: id: U8
+struct Stamina: value: I64
+struct Team: id: U8
 
-function checkBatch(world: ~flecs.World@) => Void:
+checkBatch := (world: ~flecs.World@): Void =>
     stamina := flecs.component(Stamina)
     team := flecs.component(Team)
     flecs.register(world, stamina)?
@@ -81,7 +81,7 @@ function checkBatch(world: ~flecs.World@) => Void:
     group := Team@(flecs.require(world, actor, team)?)
     expect(updated == actor and @group.id == 3, "set two component types")?
 
-function exercise(first: ~flecs.World@, second: ~flecs.World@) => Bool:
+exercise := (first: ~flecs.World@, second: ~flecs.World@): Bool =>
     checkBatch(first)?
     checkQuery(first)?
     a := flecs.register(first, counter)?
@@ -173,18 +173,18 @@ function exercise(first: ~flecs.World@, second: ~flecs.World@) => Bool:
     expect(value(first, z)? == 20, "double z")?
     true
 
-function report(failure: CheckFailure) => Bool:
+report := (failure: CheckFailure): Bool =>
     stdio.fputs(failure.message, stdio.stderr)
     stdio.fputc(10, stdio.stderr)
     false
 
-function checkSecond(first: ~flecs.World@) => Bool:
+checkSecond := (first: ~flecs.World@): Bool =>
     second := flecs.world()?
     exercise(first, second) ?:
         CheckFailure: (failure: CheckFailure) => report(failure)
         *: flecs.close(second)?
 
-function check() => Bool:
+check := (): Bool =>
     first := flecs.world()?
     checkSecond(first) ?:
         *: flecs.close(first)?

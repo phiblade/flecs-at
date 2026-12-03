@@ -1,12 +1,12 @@
 header "flecs.h"
 
-type ecs_os_api_free_t = (~Void@) => Void
+type ecs_os_api_free_t = (~Void@): Void
 type ecs_os_api_t:
     free_: ecs_os_api_free_t
 ecs_os_api: ecs_os_api_t
 
 # Pair strings returned by Flecs with the allocator selected by the application.
-function freeString(value: ~CChar@) => Void:
+freeString := (value: ~CChar@): Void =>
     if value != 0:
         release := ecs_os_api.free_
         release(value)

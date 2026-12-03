@@ -5,32 +5,32 @@ type World = raw.ecs_world_t
 type Entity = raw.ecs_entity_t
 type Query = raw.ecs_query_t
 
-structure InvalidArgument: operation: CChar@
-structure InvalidOperation: operation: CChar@
-structure OutOfMemory: operation: CChar@
-structure WorldCreationFailed: code: CInt
-structure WorldCloseFailed: status: CInt; code: CInt
-structure EntityCreationFailed: name: err.RegistrationName; code: CInt
-structure QueryCreationFailed: code: CInt
-structure MissingQueryVariable: name: err.RegistrationName
-structure InvalidEntity: entity: Entity
-structure MissingComponent: entity: Entity; name: err.RegistrationName
-structure ComponentNotRegistered: name: err.RegistrationName
+struct InvalidArgument: operation: CChar@
+struct InvalidOperation: operation: CChar@
+struct OutOfMemory: operation: CChar@
+struct WorldCreationFailed: code: CInt
+struct WorldCloseFailed: status: CInt; code: CInt
+struct EntityCreationFailed: name: err.RegistrationName; code: CInt
+struct QueryCreationFailed: code: CInt
+struct MissingQueryVariable: name: err.RegistrationName
+struct InvalidEntity: entity: Entity
+struct MissingComponent: entity: Entity; name: err.RegistrationName
+struct ComponentNotRegistered: name: err.RegistrationName
 
 # Preserve unrecognized codes, including zero when Flecs logged no code.
-function failureCode(operation: CChar@, code: CInt) => CInt:
+failureCode := (operation: CChar@, code: CInt): CInt =>
     if code == raw.ECS_INVALID_PARAMETER: throw InvalidArgument{operation}
     if code == raw.ECS_INVALID_OPERATION: throw InvalidOperation{operation}
     if code == raw.ECS_OUT_OF_MEMORY: throw OutOfMemory{operation}
     code
 
-function world() => ~World@:
+world := (): ~World@ =>
     raw.ecs_log_last_error()
     result := raw.ecs_init()
     if result == 0: throw WorldCreationFailed{failureCode("ecs_init", raw.ecs_log_last_error())?}
     result
 
-function close(world: ~World@) => CInt:
+close := (world: ~World@): CInt =>
     if world == 0: throw InvalidArgument{"ecs_fini"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world) or raw.ecs_is_fini(world): throw InvalidOperation{"ecs_fini"}
     raw.ecs_log_last_error()
@@ -39,7 +39,7 @@ function close(world: ~World@) => CInt:
     status
 
 # Worker stages share Flecs' diagnostic slot. Only the setup thread consumes it.
-function beginCreation(world: World@, operation: CChar@) => Bool:
+beginCreation := (world: World@, operation: CChar@): Bool =>
     if world == 0: throw InvalidArgument{operation}
     if raw.ecs_stage_is_readonly(world): throw InvalidOperation{operation}
     if raw.ecs_is_stage(world): false
@@ -47,17 +47,17 @@ function beginCreation(world: World@, operation: CChar@) => Bool:
         raw.ecs_log_last_error()
         true
 
-function lastCode(capture: Bool) => CInt:
+lastCode := (capture: Bool): CInt =>
     raw.ecs_log_last_error() if capture
 
-function entity(world: ~World@) => Entity:
+entity := (world: ~World@): Entity =>
     capture := beginCreation(world, "ecs_new")?
     id := raw.ecs_new(world)
     if id == 0: throw EntityCreationFailed{{}, failureCode("ecs_new", lastCode(capture))?}
     id
 
 # ecs_entity_init finds or creates a name in the current Flecs scope.
-function named(world: ~World@, name: CChar@) => Entity:
+named := (world: ~World@, name: CChar@): Entity =>
     if name == 0 or name[0] == 0: throw InvalidArgument{"ecs_entity_init"}
     desc: raw.ecs_entity_desc_t := {name = name}
     capture := beginCreation(world, "ecs_entity_init")?
@@ -68,7 +68,7 @@ function named(world: ~World@, name: CChar@) => Entity:
         throw EntityCreationFailed{err.snapshot(name), failureCode("ecs_entity_init", code)?}
     id
 
-function query(world: ~World@, expr: CChar@) => ~Query@:
+query := (world: ~World@, expr: CChar@): ~Query@ =>
     if expr == 0: throw InvalidArgument{"ecs_query_init"}
     desc: raw.ecs_query_desc_t := {expr = expr}
     capture := beginCreation(world, "ecs_query_init")?
@@ -76,7 +76,7 @@ function query(world: ~World@, expr: CChar@) => ~Query@:
     if result == 0: throw QueryCreationFailed{failureCode("ecs_query_init", lastCode(capture))?}
     result
 
-function requireVar(query: Query@, name: CChar@) => I32:
+requireVar := (query: Query@, name: CChar@): I32 =>
     if query == 0 or name == 0 or name[0] == 0: throw InvalidArgument{"ecs_query_find_var"}
     index := raw.ecs_query_find_var(query, name)
     if index < 0: throw MissingQueryVariable{err.snapshot(name)}
