@@ -1,4 +1,6 @@
-import flecs, flecs.schema as schema, flecs.World
+import flecs
+import flecs.schema as schema
+import flecs: World
 
 structure Counter:
     value: I64

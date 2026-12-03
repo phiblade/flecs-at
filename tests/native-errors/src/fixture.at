@@ -1,4 +1,6 @@
-import flecs, flecs.raw as raw, string
+import flecs
+import flecs.raw as raw
+import string
 
 # Operation numbers match enum operation in inject.c.
 componentInit: CInt := 1

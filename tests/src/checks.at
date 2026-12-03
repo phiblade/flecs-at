@@ -1,4 +1,6 @@
-import flecs, stdio, string
+import flecs
+import stdio
+import string
 
 structure Number: n: ~I64
 type WriteNumber = ~Number@

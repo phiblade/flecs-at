@@ -1,4 +1,5 @@
-import raw, registration as err
+import raw
+import registration as err
 
 type World = raw.ecs_world_t
 type Entity = raw.ecs_entity_t

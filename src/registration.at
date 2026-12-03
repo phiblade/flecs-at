@@ -1,4 +1,5 @@
-import raw, string
+import raw
+import string
 
 # Exceptions can outlive the world and the caller's name buffer.
 structure RegistrationName: bytes: ~CChar[64]

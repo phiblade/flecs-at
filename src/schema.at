@@ -1,5 +1,10 @@
-import raw, raw.ecs_world_t as World, raw.ecs_entity_t as Entity
-import each, registration, operations, metaNative as meta, string
+import raw
+import raw: ecs_world_t as World, ecs_entity_t as Entity
+import each
+import registration
+import operations
+import metaNative as meta
+import string
 
 structure SchemaError:
     name: registration.RegistrationName

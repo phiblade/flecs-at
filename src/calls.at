@@ -1,4 +1,6 @@
-import raw, flags, operations as ops
+import raw
+import flags
+import operations as ops
 
 # Flecs only exposes a shared last-error slot. Capture it for descriptor setup
 # on the owning world, following the same rule as register() and query().

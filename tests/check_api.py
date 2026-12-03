@@ -6,14 +6,21 @@ root = Path(__file__).resolve().parents[1]
 src = root / "src"
 native = set(re.findall(r"^function (ecs_\w+)\(", (src / "raw.at").read_text(), re.M))
 exports = {}
-for line in (src / "index.at").read_text().splitlines():
-    if line.startswith("import "):
-        for entry in line[7:].split(", "):
-            target, _, alias = entry.partition(" as ")
-            name = alias or target.split(".")[-1]
-            if name in exports:
-                raise SystemExit(f"duplicate public name: {name}")
-            exports[name] = target
+source = re.sub(r"#.*", "", (src / "index.at").read_text())
+for statement in re.split(r"(?=^\S)", source, flags=re.M):
+    if not statement.startswith("import "):
+        continue
+    module, colon, members = " ".join(statement[7:].split()).partition(":")
+    entries = members.split(",") if colon else [module]
+    for entry in entries:
+        entry = entry.strip()
+        if not entry:
+            continue
+        target, _, alias = entry.partition(" as ")
+        name = alias or target.split(".")[-1]
+        if name in exports:
+            raise SystemExit(f"duplicate public name: {name}")
+        exports[name] = f"{module}.{target}" if colon else target
 
 rows = re.findall(r"^\| `(ecs_\w+)` \| `(\w+)(\??)` \|", (root / "API.md").read_text(), re.M)
 documented = {symbol for symbol, name, suffix in rows}

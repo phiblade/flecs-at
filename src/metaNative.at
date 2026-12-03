@@ -1,5 +1,5 @@
 header "flecs.h"
-import raw.ecs_world_t as World, raw.ecs_entity_t as Entity
+import raw: ecs_world_t as World, ecs_entity_t as Entity
 
 type ecs_vec_t:
     array: ~Void~@
