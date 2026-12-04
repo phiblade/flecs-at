@@ -2,8 +2,6 @@ import flecs
 import flecs: World
 import movement: Position, Velocity, position, velocity, move
 
-type ReadPosition = Position@
-
 moveOnce := (world: ~World@): Bool =>
     flecs.register(world, position)?
     flecs.register(world, velocity)?
@@ -11,14 +9,11 @@ moveOnce := (world: ~World@): Bool =>
     flecs.onEach(world, "Move", terms, 2, move)?
 
     actor := flecs.entity(world)?
-    start: Position := {10, 20}
-    speed: Velocity := {4, -2}
-    flecs.set(world, actor, position, &start)?
-    flecs.set(world, actor, velocity, &speed)?
+    flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})?
     flecs.progress(world, 0.5)
 
-    p := ReadPosition(flecs.get(world, actor, position)?)
-    p != 0 and @p.x == 12 and @p.y == 19
+    p := flecs.requireComponent(world, actor, Position)?
+    @p.x == 12 and @p.y == 19
 
 world := flecs.world()?
 ok := moveOnce(world) ?:

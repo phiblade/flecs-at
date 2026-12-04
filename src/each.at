@@ -113,6 +113,13 @@ require := (world: World@, entity: Entity, c: Component): Void@ =>
     if value == 0: throw ops.MissingComponent{entity, err.snapshot(c.name)}
     value
 
+# The same type selects the Flecs component and the borrowed pointer type.
+findComponent := (world: World@, entity: Entity, T: Type) =>
+    T@(get(world, entity, component(T))?)
+
+requireComponent := (world: World@, entity: Entity, T: Type) =>
+    T@(require(world, entity, component(T))?)
+
 # Resolve the query once per table. The callback borrows its row and field pointers.
 struct Column:
     component: Component
@@ -140,6 +147,9 @@ field := (row: Row@, c: Component, writing: Bool): ~Void@ =>
 
 read := (row: Row@, c: Component): Void@ => field(row, c, false)
 write := (row: Row@, c: Component): ~Void@ => field(row, c, true)
+
+readAs := (row: Row@, T: Type) => T@(read(row, component(T)))
+writeAs := (row: Row@, T: Type) => ~T@(write(row, component(T)))
 
 type Each = (Row@): Void
 struct SystemContext: action: Each; installed: ~Bool
