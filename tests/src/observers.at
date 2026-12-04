@@ -5,11 +5,22 @@ notice := (it: ~Iterator@): Void =>
     seen := ~Int@(@it.ctx)
     @seen += @it.count
 
-check := (): Bool =>
+check := (): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
+    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
+    flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
+    flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
     world := flecs.world()?
     exercise(world) ?: *: flecs.close(world)?
 
-exercise := (world: ~World@): Bool =>
+exercise := (world: ~World@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
+    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
+    flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     tag := flecs.named(world, "Observed")?
     seen: ~Int := 0
     desc: ~flecs.ObserverDesc := {query = {expr = "Observed"}, callback = notice,
@@ -28,7 +39,12 @@ receive := (it: ~Iterator@): Void =>
     payload := Payload@(@it.param)
     @sequence = @sequence * Int(10) + @payload.value
 
-queued := (world: ~World@, target: flecs.Entity): Bool =>
+queued := (world: ~World@, target: flecs.Entity): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     event := flecs.register(world, flecs.component(Payload))?
     sequence: ~Int := 0
     desc: ~flecs.ObserverDesc := {query = {expr = "_"}, callback = receive, ctx = &sequence}

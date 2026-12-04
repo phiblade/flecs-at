@@ -13,7 +13,13 @@ tick := (row: flecs.Row@): Void =>
     ) and not flecs.readAs(row, Ammo):
         @health.points += @armor.points
 
-exercise := (world: ~flecs.World@): Bool =>
+exercise := (world: ~flecs.World@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
+    flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     health := flecs.component(Health)
     armor := flecs.component(Armor)
     flecs.register(world, health)?
@@ -33,10 +39,20 @@ exercise := (world: ~flecs.World@): Bool =>
     unchanged := flecs.findComponent(world, actor, Armor)?
     not unregistered and not absent and missing == actor and @changed.points == 10 and @unchanged.points == 3
 
-absentRequired := (world: flecs.World@, actor: flecs.Entity): flecs.Entity =>
+absentRequired := (world: flecs.World@, actor: flecs.Entity): flecs.Entity throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidRegistrationName,
+    flecs.MissingComponent, flecs.RegistrationNameInUse =>
     flecs.requireComponent(world, actor, Ammo)?
     flecs.Entity(0)
 
-check := (): Bool =>
+check := (): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
+    flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed,
+    flecs.WorldCreationFailed =>
     world := flecs.world()?
     exercise(world) ?: *: flecs.close(world)?

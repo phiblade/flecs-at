@@ -20,11 +20,17 @@ twice := (row: flecs.Row@): Void =>
     n := WriteNumber(flecs.write(row, counter))
     @n.n *= 2
 
-value := (world: flecs.World@, e: flecs.Entity): I64 =>
+value := (world: flecs.World@, e: flecs.Entity): I64 throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidRegistrationName,
+    flecs.MissingComponent, flecs.RegistrationNameInUse =>
     p := ReadNumber(flecs.require(world, e, counter)?)
     @p.n
 
-install := (world: ~flecs.World@, name: CChar@, reverse: Bool): flecs.Entity =>
+install := (world: ~flecs.World@, name: CChar@, reverse: Bool): flecs.Entity throws
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms, flecs.RegistrationFailed,
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     # The term array dies here, before the system ever runs.
     a := flecs.inOut(counter)
     b := flecs.input(amount)
@@ -38,11 +44,16 @@ expect := (ok: Bool, message: CChar@): Bool throws CheckFailure =>
     true
 
 # An unexpected success must fail a test that expects a particular exception.
-rejects := (world: ~flecs.World@, component: flecs.Component): Bool =>
+rejects := (world: ~flecs.World@, component: flecs.Component): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidComponentLayout,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
+    flecs.RegistrationOutOfMemory =>
     flecs.register(world, component)?
     false
 
-checkVariables := (query: flecs.Query@): Bool =>
+checkVariables := (query: flecs.Query@): Bool throws
+    CheckFailure, flecs.InvalidArgument, flecs.MissingQueryVariable =>
     expect(flecs.requireVar(query, "this")? == 0, "query variable index zero is valid")?
     expect(flecs.requireVar(query, "target")? > 0, "resolve the pair target")?
     missing := flecs.requireVar(query, "missing") ?:
@@ -50,11 +61,16 @@ checkVariables := (query: flecs.Query@): Bool =>
             -1 if string.strcmp(e.name.bytes, "missing") == 0 else -2
     expect(missing == -1, "report the missing query variable")?
 
-scopedEntity := (world: ~flecs.World@, scope: flecs.Entity): Bool =>
+scopedEntity := (world: ~flecs.World@, scope: flecs.Entity): Bool throws
+    CheckFailure, flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidOperation,
+    flecs.OutOfMemory, flecs.RegistrationNameInUse =>
     child := flecs.named(world, "Child")?
     expect(child == flecs.lookupChild(world, scope, "Child"), "resolve names inside the current scope")?
 
-checkQuery := (world: ~flecs.World@): Bool =>
+checkQuery := (world: ~flecs.World@): Bool throws
+    CheckFailure, flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidOperation,
+    flecs.MissingQueryVariable, flecs.OutOfMemory, flecs.QueryCreationFailed,
+    flecs.RegistrationNameInUse =>
     tag := flecs.named(world, "Relation")?
     expect(tag == flecs.named(world, "Relation")?, "find the existing named entity")?
     previous := flecs.setScope(world, tag)
@@ -67,7 +83,13 @@ checkQuery := (world: ~flecs.World@): Bool =>
 struct Stamina: value: I64
 struct Team: id: U8
 
-checkBatch := (world: ~flecs.World@): Void =>
+checkBatch := (world: ~flecs.World@): Void throws
+    CheckFailure, flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered,
+    flecs.ComponentSizeMismatch, flecs.EntityCreationFailed, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     stamina := flecs.component(Stamina)
     team := flecs.component(Team)
     flecs.register(world, stamina)?
@@ -81,7 +103,14 @@ checkBatch := (world: ~flecs.World@): Void =>
     group := Team@(flecs.require(world, actor, team)?)
     expect(updated == actor and @group.id == 3, "set two component types")?
 
-exercise := (first: ~flecs.World@, second: ~flecs.World@): Bool =>
+exercise := (first: ~flecs.World@, second: ~flecs.World@): Bool throws
+    CheckFailure, flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered,
+    flecs.ComponentSizeMismatch, flecs.EntityCreationFailed, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms, flecs.MissingComponent,
+    flecs.MissingQueryVariable, flecs.OutOfMemory, flecs.QueryCreationFailed,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     checkBatch(first)?
     checkQuery(first)?
     a := flecs.register(first, counter)?
@@ -178,13 +207,27 @@ report := (failure: CheckFailure): Bool =>
     stdio.fputc(10, stdio.stderr)
     false
 
-checkSecond := (first: ~flecs.World@): Bool =>
+checkSecond := (first: ~flecs.World@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
+    flecs.MissingComponent, flecs.MissingQueryVariable, flecs.OutOfMemory,
+    flecs.QueryCreationFailed, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
+    flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
     second := flecs.world()?
     exercise(first, second) ?:
         CheckFailure: (failure: CheckFailure) => report(failure)
         *: flecs.close(second)?
 
-check := (): Bool =>
+check := (): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
+    flecs.MissingComponent, flecs.MissingQueryVariable, flecs.OutOfMemory,
+    flecs.QueryCreationFailed, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
+    flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
     first := flecs.world()?
     checkSecond(first) ?:
         *: flecs.close(first)?

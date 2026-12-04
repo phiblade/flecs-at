@@ -11,12 +11,20 @@ queryInit: CInt := 5
 worldFini: CInt := 6
 fail_native := (operation: CInt, code: CInt): Void
 
-attempt := (world: ~raw.ecs_world_t@, component: flecs.Component, code: CInt): Bool =>
+attempt := (world: ~raw.ecs_world_t@, component: flecs.Component, code: CInt): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidComponentLayout,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
+    flecs.RegistrationOutOfMemory =>
     fail_native(componentInit, code)
     flecs.register(world, component)?
     false
 
-registrations := (world: ~raw.ecs_world_t@): Bool =>
+registrations := (world: ~raw.ecs_world_t@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidComponentLayout,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
+    flecs.RegistrationOutOfMemory =>
     component: flecs.Component := {"Retry", 8, 8}
     noCode := attempt(world, component, 0) ?:
         flecs.RegistrationFailed: (e: flecs.RegistrationFailed) => e.code == 0 and string.strcmp(e.operation, "ecs_component_init") == 0
@@ -29,7 +37,9 @@ registrations := (world: ~raw.ecs_world_t@): Bool =>
     recovered := flecs.register(world, component)?
     noCode and unknown and memory and name and recovered != 0 and flecs.register(world, component)? == recovered
 
-creations := (world: ~raw.ecs_world_t@): Bool =>
+creations := (world: ~raw.ecs_world_t@): Bool throws
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidOperation, flecs.OutOfMemory,
+    flecs.QueryCreationFailed, flecs.RegistrationNameInUse =>
     caught: ~I64 := 0
     fail_native(entityNew, raw.ECS_OUT_OF_MEMORY)
     flecs.entity(world) ?:
@@ -51,10 +61,21 @@ creations := (world: ~raw.ecs_world_t@): Bool =>
         flecs.InvalidOperation: caught += 1
     caught == 3 and noCode and named == 0
 
-checkWorld := (world: ~raw.ecs_world_t@): Bool =>
+checkWorld := (world: ~raw.ecs_world_t@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
+    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.OutOfMemory, flecs.QueryCreationFailed,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     registrations(world)? and creations(world)?
 
-check := (): Bool =>
+check := (): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
+    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.OutOfMemory, flecs.QueryCreationFailed,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
+    flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
     caught: ~Bool := false
     fail_native(worldInit, 0)
     flecs.world() ?:

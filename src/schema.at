@@ -22,7 +22,12 @@ initialize := (data: ~Void@, count: I32,
 # The first registration installs the hooks. If non-null, value must point
 # to a T that remains alive for the world’s lifetime and can be byte-copied.
 define := (world: ~World@, T: Type, value: ~Void@,
-           remove: raw.ecs_iter_action_t): Entity =>
+           remove: raw.ecs_iter_action_t): Entity throws
+    registration.ComponentAlignmentMismatch, registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout, registration.InvalidRegistrationContext,
+    registration.InvalidRegistrationName, registration.InvalidRegistrationParameter,
+    registration.RegistrationFailed, registration.RegistrationNameInUse,
+    registration.RegistrationOutOfMemory =>
     c := each.component(T)
     existing := each.lookupRegistration(world, c.name)?
     id := each.register(world, c)?
@@ -38,7 +43,8 @@ removedValues := (it: ~raw.ecs_iter_t@, T: Type): ~Void@ =>
     raw.ecs_field_w_size(it, CSize(sizeof(T)), 0)
 
 member := (world: ~World@, id: Entity, name: CChar@, kind: Entity,
-           count: I32): Entity =>
+           count: I32): Entity throws
+    SchemaError, operations.InvalidArgument, operations.InvalidEntity =>
     if world == 0 or name == 0 or name[0] == 0 or count < 0:
         throw operations.InvalidArgument{"schema.member"}
     if id == 0 or not raw.ecs_is_alive(world, id):
@@ -55,7 +61,11 @@ member := (world: ~World@, id: Entity, name: CChar@, kind: Entity,
             throw SchemaError{registration.snapshot(name)}
     id
 
-vector := (world: ~World@, name: CChar@, kind: Entity): Entity =>
+vector := (world: ~World@, name: CChar@, kind: Entity): Entity throws
+    SchemaError, operations.InvalidArgument, registration.InvalidRegistrationContext,
+    registration.InvalidRegistrationName, registration.InvalidRegistrationParameter,
+    registration.RegistrationFailed, registration.RegistrationNameInUse,
+    registration.RegistrationOutOfMemory =>
     id := each.lookupRegistration(world, name)?
     if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
         throw operations.InvalidArgument{"vector element type has no storage"}

@@ -2,7 +2,8 @@ import raw
 import runtimeNative
 import operations
 
-enableMonitor := (world: ~raw.ecs_world_t@): Void =>
+enableMonitor := (world: ~raw.ecs_world_t@): Void throws
+    operations.InvalidArgument, operations.InvalidOperation =>
     if not world:
         throw operations.InvalidArgument{"enableMonitor"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world):

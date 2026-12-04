@@ -18,19 +18,21 @@ struct MissingComponent: entity: Entity; name: err.RegistrationName
 struct ComponentNotRegistered: name: err.RegistrationName
 
 # Preserve unrecognized codes, including zero when Flecs logged no code.
-failureCode := (operation: CChar@, code: CInt): CInt =>
+failureCode := (operation: CChar@, code: CInt): CInt throws
+    InvalidArgument, InvalidOperation, OutOfMemory =>
     if code == raw.ECS_INVALID_PARAMETER: throw InvalidArgument{operation}
     if code == raw.ECS_INVALID_OPERATION: throw InvalidOperation{operation}
     if code == raw.ECS_OUT_OF_MEMORY: throw OutOfMemory{operation}
     code
 
-world := (): ~World@ =>
+world := (): ~World@ throws InvalidArgument, InvalidOperation, OutOfMemory, WorldCreationFailed =>
     raw.ecs_log_last_error()
     result := raw.ecs_init()
     if result == 0: throw WorldCreationFailed{failureCode("ecs_init", raw.ecs_log_last_error())?}
     result
 
-close := (world: ~World@): CInt =>
+close := (world: ~World@): CInt throws
+    InvalidArgument, InvalidOperation, OutOfMemory, WorldCloseFailed =>
     if world == 0: throw InvalidArgument{"ecs_fini"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world) or raw.ecs_is_fini(world): throw InvalidOperation{"ecs_fini"}
     raw.ecs_log_last_error()
@@ -39,7 +41,8 @@ close := (world: ~World@): CInt =>
     status
 
 # Worker stages share Flecs' diagnostic slot. Only the setup thread consumes it.
-beginCreation := (world: World@, operation: CChar@): Bool =>
+beginCreation := (world: World@, operation: CChar@): Bool throws
+    InvalidArgument, InvalidOperation =>
     if world == 0: throw InvalidArgument{operation}
     if raw.ecs_stage_is_readonly(world): throw InvalidOperation{operation}
     if raw.ecs_is_stage(world): false
@@ -50,14 +53,17 @@ beginCreation := (world: World@, operation: CChar@): Bool =>
 lastCode := (capture: Bool): CInt =>
     raw.ecs_log_last_error() if capture
 
-entity := (world: ~World@): Entity =>
+entity := (world: ~World@): Entity throws
+    EntityCreationFailed, InvalidArgument, InvalidOperation, OutOfMemory =>
     capture := beginCreation(world, "ecs_new")?
     id := raw.ecs_new(world)
     if id == 0: throw EntityCreationFailed{{}, failureCode("ecs_new", lastCode(capture))?}
     id
 
 # ecs_entity_init finds or creates a name in the current Flecs scope.
-named := (world: ~World@, name: CChar@): Entity =>
+named := (world: ~World@, name: CChar@): Entity throws
+    EntityCreationFailed, InvalidArgument, InvalidOperation, OutOfMemory,
+    err.RegistrationNameInUse =>
     if name == 0 or name[0] == 0: throw InvalidArgument{"ecs_entity_init"}
     desc: raw.ecs_entity_desc_t := {name = name}
     capture := beginCreation(world, "ecs_entity_init")?
@@ -68,7 +74,8 @@ named := (world: ~World@, name: CChar@): Entity =>
         throw EntityCreationFailed{err.snapshot(name), failureCode("ecs_entity_init", code)?}
     id
 
-query := (world: ~World@, expr: CChar@): ~Query@ =>
+query := (world: ~World@, expr: CChar@): ~Query@ throws
+    InvalidArgument, InvalidOperation, OutOfMemory, QueryCreationFailed =>
     if expr == 0: throw InvalidArgument{"ecs_query_init"}
     desc: raw.ecs_query_desc_t := {expr = expr}
     capture := beginCreation(world, "ecs_query_init")?
@@ -76,7 +83,7 @@ query := (world: ~World@, expr: CChar@): ~Query@ =>
     if result == 0: throw QueryCreationFailed{failureCode("ecs_query_init", lastCode(capture))?}
     result
 
-requireVar := (query: Query@, name: CChar@): I32 =>
+requireVar := (query: Query@, name: CChar@): I32 throws InvalidArgument, MissingQueryVariable =>
     if query == 0 or name == 0 or name[0] == 0: throw InvalidArgument{"ecs_query_find_var"}
     index := raw.ecs_query_find_var(query, name)
     if index < 0: throw MissingQueryVariable{err.snapshot(name)}

@@ -2,7 +2,13 @@ import flecs
 import flecs: World
 import movement: Position, Velocity, position, velocity, move
 
-moveOnce := (world: ~World@): Bool =>
+moveOnce := (world: ~World@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
+    flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     flecs.register(world, position)?
     flecs.register(world, velocity)?
     terms := [flecs.inOut(position), flecs.input(velocity)]

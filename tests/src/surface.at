@@ -5,15 +5,17 @@ import string
 struct Marker: value: I64
 struct Failed: message: CChar@
 
-expect := (ok: Bool, message: CChar@): Bool =>
+expect := (ok: Bool, message: CChar@): Bool throws Failed =>
     unless ok: throw Failed{message}
     true
 
-inspect := (world: ~World@, owner: Entity, query: ~flecs.Query@): Bool =>
+inspect := (world: ~World@, owner: Entity, query: ~flecs.Query@): Bool throws
+    Failed, flecs.InvalidArgument, flecs.InvalidOperation =>
     cursor: ~flecs.QueryCursor := flecs.cursor(world, query)?
     readFirst(&cursor, owner) ?: *: flecs.closeCursor(&cursor)
 
-readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool =>
+readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool throws
+    Failed, flecs.InvalidArgument, flecs.InvalidOperation =>
     expect(flecs.advance(cursor), "expected one Marker row")?
     it := &@cursor.iterator
     field := Marker@(flecs.requireColumn(it, Marker, 0)?)
@@ -24,7 +26,13 @@ readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool =>
     # Leave the current batch active to exercise early cleanup.
     true
 
-checkWorld := (world: ~World@): Bool =>
+checkWorld := (world: ~World@): Bool throws
+    Failed, flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
+    flecs.OutOfMemory, flecs.QueryCreationFailed, flecs.RegistrationFailed,
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
     owner := flecs.named(world, "Owner")?
     target := flecs.entity(world)?
     marker := flecs.register(world, flecs.component(Marker))?
@@ -63,6 +71,13 @@ checkWorld := (world: ~World@): Bool =>
     flecs.quit(world)
     expect(flecs.shouldQuit(world), "normal quit request")?
 
-check := (): Bool =>
+check := (): Bool throws
+    Failed, flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch,
+    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
+    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
+    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
+    flecs.OutOfMemory, flecs.QueryCreationFailed, flecs.RegistrationFailed,
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed,
+    flecs.WorldCreationFailed =>
     world := flecs.world()?
     checkWorld(world) ?: *: flecs.close(world)?

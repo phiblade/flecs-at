@@ -7,7 +7,13 @@ struct Counter:
 
 initial: ~Counter := {7}
 
-definitions := (world: ~World@): Bool =>
+definitions := (world: ~World@): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
+    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
+    flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
+    flecs.schema.SchemaError =>
     counter := schema.define(world, Counter, &initial, 0)?
     schema.member(world, counter, "value", flecs.I64Id, 0)?
     schema.member(world, counter, "value", flecs.I64Id, 0)?
@@ -22,7 +28,13 @@ definitions := (world: ~World@): Bool =>
     c := Counter@(flecs.require(world, entity, flecs.component(Counter))?)
     @c.value == 7 and changed == 0 and same == counters and conflict == 0
 
-check := (): Bool =>
+check := (): Bool throws
+    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
+    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
+    flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
+    flecs.WorldCloseFailed, flecs.WorldCreationFailed, flecs.schema.SchemaError =>
     world := flecs.world()?
     definitions(world) ?:
         *: flecs.close(world)?

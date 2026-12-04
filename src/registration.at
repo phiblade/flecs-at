@@ -21,7 +21,9 @@ struct RegistrationOutOfMemory: operation: CChar@
 struct RegistrationFailed: operation: CChar@; code: CInt
 
 # The code is read immediately after failure, before any cleanup calls.
-nativeFailure := (operation: CChar@, name: CChar@, code: CInt): raw.ecs_entity_t =>
+nativeFailure := (operation: CChar@, name: CChar@, code: CInt): raw.ecs_entity_t throws
+    InvalidRegistrationContext, InvalidRegistrationParameter, RegistrationFailed,
+    RegistrationNameInUse, RegistrationOutOfMemory =>
     if code == raw.ECS_NAME_IN_USE or code == raw.ECS_ALREADY_DEFINED:
         throw RegistrationNameInUse{snapshot(name), code}
     if code == raw.ECS_INVALID_PARAMETER: throw InvalidRegistrationParameter{operation}
