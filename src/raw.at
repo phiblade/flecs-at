@@ -53,6 +53,7 @@ type ecs_iter_t:
     entities: ecs_entity_t@
     delta_time: CFloat
     ctx: ~Void@
+    param: ~Void@
     field_count: I8
     row_fields: ecs_flags32_t
     flags: ~ecs_flags32_t
