@@ -19,4 +19,26 @@ exercise := (world: ~World@) =>
     flecs.add(world, e, tag)?
     flecs.remove(world, e, tag)?
     nullDesc := flecs.onEvent(world, flecs.OnSet, 0) ?: flecs.InvalidArgument: 0
-    seen == 1 and nullDesc == 0
+    seen == 1 and nullDesc == 0 and queued(world, e)?
+
+struct Payload: value: Int
+
+receive := (it: ~Iterator@): Void =>
+    sequence := ~Int@(@it.ctx)
+    payload := Payload@(@it.param)
+    @sequence = @sequence * Int(10) + @payload.value
+
+queued := (world: ~World@, target: flecs.Entity) =>
+    event := flecs.register(world, flecs.component(Payload))?
+    sequence: ~Int := 0
+    desc: ~flecs.ObserverDesc := {query = {expr = "_"}, callback = receive, ctx = &sequence}
+    observer := flecs.onEvent(world, event, &desc)?
+    stage := flecs.getStage(world, 0)?
+    flecs.beginReadonly(world, false)
+    for i from 1 to 3:
+        payload: Payload := {Int(i)}
+        message: ~flecs.EventDesc := {event = event, entity = target, const_param = &payload}
+        flecs.enqueue(stage, &message)
+    flecs.endReadonly(world)
+    flecs.delete(world, observer)
+    sequence == 12
