@@ -1,6 +1,6 @@
 # flecs-at
 
-An At binding for Flecs with a prototype API for running a regular At function once per matching entity.
+An alpha At binding for Flecs. A system can borrow components by their At types, and an entity can receive several component values in a single call.
 
 ```text
 import flecs
@@ -15,12 +15,9 @@ struct Velocity:
 position := flecs.component(Position)
 velocity := flecs.component(Velocity)
 
-type WritePosition = ~Position@
-type ReadVelocity = Velocity@
-
 move := (row: flecs.Row@): Void =>
-    p := WritePosition(flecs.write(row, position))
-    v := ReadVelocity(flecs.read(row, velocity))
+    p := flecs.writeAs(row, Position)
+    v := flecs.readAs(row, Velocity)
     @p.x += @v.x * @row.dt
     @p.y += @v.y * @row.dt
 ```
@@ -39,7 +36,7 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 ## Run it
 
-Use At revision `d517191` or later for the unified function and callback declarations. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/d517191ae445bf4ded74eaff064f6b5e50d48d7a) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+The tested toolchain uses At `52c91a1` and ap `8e1b2c4`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/52c91a109c8483bb83bdd3f09c8a4db8f645cb09) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 From this checkout, build and run the example or the integration checks. The native-error fixture also checks the error-code mapping, stale diagnostics, and retry after failure.
 
@@ -56,7 +53,24 @@ ap add phiblade/flecs-at
 ap build
 ```
 
-## Prototype behavior
+## Borrow and update components
+
+```text
+flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})?
+p := flecs.requireComponent(world, actor, Position)?
+if v := flecs.findComponent(world, actor, Velocity)?:
+    drawVelocity(@p.x, @p.y, @v.x, @v.y)
+```
+
+`Position` selects both the registered component name and the immutable pointer type. An optional lookup returns null for absence. A required lookup throws `MissingComponent`. A dead entity or incompatible registered layout raises a checked error in either call. Treat the pointer as borrowed until a structural change, deletion, or world teardown. In a row callback, `readAs` and `writeAs` borrow only for that invocation. They return null for a missing term, and `writeAs` also returns null for an input-only term. Explicit `Component` descriptors still support custom registration names.
+
+## API coverage
+
+The generator covers all 229 `ecs_*` functions declared directly in the pinned `flecs.h`, all 25 in its system, pipeline, and frame headers, and `ecs_log_last_error`. All 255 have a documented public At operation. Four additional native functions support reflected records, vectors, and their storage. The monitor helper configures the REST and Stats addons. [Native-to-At contract table](API.md) · [Generator](generate.py)
+
+General JSON serialization, scripting, HTTP, timers, the full meta cursor API, and arbitrary OS hooks are outside this alpha. The 32-term `onEach` convenience API covers required, owned, dense fields. Use a Flecs expression and cursor for relationships, optional terms, and more complex queries. [Iterator contracts](src/access.at)
+
+## Contracts
 
 - `world()?` opens a world. Release it with `*: flecs.close(world)?` on the call that uses it. `progress(world, dt)` returns false when the world requests a normal quit.
 - `entity(world)?` creates an entity. `named(world, name)?` finds or creates an entity in the current Flecs scope, so repeating the same name returns the same ID.
@@ -64,10 +78,10 @@ ap build
 - `component(T)` builds the descriptor from an At type’s declared name, size and alignment. Use an explicit `Component` descriptor to choose a different Flecs name.
 - `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout throws `ComponentSizeMismatch` or `ComponentAlignmentMismatch`, with the registered and requested values. The same description can be registered independently in another world.
 - `set(world, entity, component, &value)` copies the value into Flecs and returns the entity ID. A missing registration throws `ComponentNotRegistered`. `get` returns a borrowed read-only pointer, or null when the component is absent. `require` returns the same pointer and throws `MissingComponent` with the entity ID and component name when it is absent. All three operations throw on a dead entity or an incompatible component description. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
-- `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID. A name collision throws `RegistrationNameInUse` and invalid terms throw `InvalidSystemTerms`. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The prototype supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
+- `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID. A name collision throws `RegistrationNameInUse` and invalid terms throw `InvalidSystemTerms`. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The row API supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
 - `read(row, component)` borrows the current entity's component. `write` also requires an `inOut` term. A missing field, mismatched layout, or denied write returns null. Row and field pointers are valid only during the callback. An At callback must handle any exceptions before returning to Flecs.
 - Pass component values together with `flecs.setAll(world, actor, {position, velocity})?`. Register them under their declared type names. Writes happen in field order. If a write fails, the earlier writes remain in the world.
-- For relationships use `pair`, `add`, `has`, `target`, `getId`, and `setId`. For batch queries use `cursor`, `advance`, and `requireColumn`. All 255 native operations have public At names. Native descriptors expose the members supported by the header binding. Fixed-array members, including an observer descriptor’s event array, still require a native producer. [Complete At API and contracts](API.md) · [C ABI](src/raw.at)
+- For relationships use `pair`, `add`, `has`, `target`, `getId`, and `setId`. For batch queries use `cursor`, `advance`, and `requireColumn`. All 255 generated operations have public At names. Native descriptors expose the members supported by the header binding. Fixed-array members, including an observer descriptor’s event array, still require a native producer. [Complete At API and contracts](API.md) · [C ABI](src/raw.at)
 
 Operation failures are checked. A caller can use `?` to propagate them or `?:` to handle a specific condition. The binding checks known conflicts before invoking C. Errors that identify a component or system by name carry up to 63 bytes of that name in `name.bytes`. The copy stays NUL-terminated and valid after cleanup.
 

@@ -10,11 +10,8 @@ struct Velocity:
 position := flecs.component(Position)
 velocity := flecs.component(Velocity)
 
-type WritePosition = ~Position@
-type ReadVelocity = Velocity@
-
 move := (row: flecs.Row@): Void =>
-    p := WritePosition(flecs.write(row, position))
-    v := ReadVelocity(flecs.read(row, velocity))
+    p := flecs.writeAs(row, Position)
+    v := flecs.readAs(row, Velocity)
     @p.x += @v.x * @row.dt
     @p.y += @v.y * @row.dt
