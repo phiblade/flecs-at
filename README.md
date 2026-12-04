@@ -92,3 +92,6 @@ Use `flecs.schema.define(world, T, defaults, onRemove)?` to register a component
 Register members in field order with `flecs.schema.member(world, id, name, kind, count)?`. Use zero for a scalar and the element count for a fixed array. `flecs.schema.vector(world, name, kind)?` describes an owned `flecs.Vector` field so Flecs can copy and destroy its elements.
 
 Use `onEvent(world, event, &desc)?` to register a single-event observer. Build with an ap release or checkout that supports package `include/` directories. Direct compiler invocations need `--cc-arg -I/path/to/flecs-at/include`.
+
+Call `flecs.enableMonitor(world)?` during startup to collect Flecs statistics and serve the read-only Explorer API on loopback port 27750. The native Flecs build needs its Stats and REST addons. The world services requests as it progresses and closes the server on shutdown.
+

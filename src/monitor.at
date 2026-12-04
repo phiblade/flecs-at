@@ -1,0 +1,11 @@
+import raw
+import runtimeNative
+import operations
+
+enableMonitor := (world: ~raw.ecs_world_t@): Void =>
+    if not world:
+        throw operations.InvalidArgument{"enableMonitor"}
+    if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world):
+        throw operations.InvalidOperation{"enableMonitor"}
+    unless runtimeNative.flecs_at_monitor(world):
+        throw operations.InvalidOperation{"enableMonitor"}
