@@ -5,11 +5,11 @@ notice := (it: ~Iterator@): Void =>
     seen := ~Int@(@it.ctx)
     @seen += @it.count
 
-check := () =>
+check := (): Bool =>
     world := flecs.world()?
     exercise(world) ?: *: flecs.close(world)?
 
-exercise := (world: ~World@) =>
+exercise := (world: ~World@): Bool =>
     tag := flecs.named(world, "Observed")?
     seen: ~Int := 0
     desc: ~flecs.ObserverDesc := {query = {expr = "Observed"}, callback = notice,
@@ -28,7 +28,7 @@ receive := (it: ~Iterator@): Void =>
     payload := Payload@(@it.param)
     @sequence = @sequence * Int(10) + @payload.value
 
-queued := (world: ~World@, target: flecs.Entity) =>
+queued := (world: ~World@, target: flecs.Entity): Bool =>
     event := flecs.register(world, flecs.component(Payload))?
     sequence: ~Int := 0
     desc: ~flecs.ObserverDesc := {query = {expr = "_"}, callback = receive, ctx = &sequence}

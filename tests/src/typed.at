@@ -13,7 +13,7 @@ tick := (row: flecs.Row@): Void =>
     ) and not flecs.readAs(row, Ammo):
         @health.points += @armor.points
 
-exercise := (world: ~flecs.World@) =>
+exercise := (world: ~flecs.World@): Bool =>
     health := flecs.component(Health)
     armor := flecs.component(Armor)
     flecs.register(world, health)?
@@ -33,10 +33,10 @@ exercise := (world: ~flecs.World@) =>
     unchanged := flecs.findComponent(world, actor, Armor)?
     not unregistered and not absent and missing == actor and @changed.points == 10 and @unchanged.points == 3
 
-absentRequired := (world: flecs.World@, actor: flecs.Entity) =>
+absentRequired := (world: flecs.World@, actor: flecs.Entity): flecs.Entity =>
     flecs.requireComponent(world, actor, Ammo)?
     flecs.Entity(0)
 
-check := () =>
+check := (): Bool =>
     world := flecs.world()?
     exercise(world) ?: *: flecs.close(world)?
