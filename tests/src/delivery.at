@@ -66,6 +66,10 @@ setBody := (world: ~flecs.World@, e: flecs.Entity, mode: Int): Int throws
         flecs.CallbackPanic: return 2
     0
 
+count := (it: ~flecs.Iterator@): Void throws flecs.CallbackFailed, flecs.CallbackPanic! =>
+    n := ~Int@(@it.ctx)
+    @n += 1
+
 exercise := (world: ~flecs.World@, state: ~Fixture@): Bool throws
         flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
         flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
@@ -115,10 +119,26 @@ exercise := (world: ~flecs.World@, state: ~Fixture@): Bool throws
         for i from 0 to @it.count:
             raw.ecs_set_id(@it.world, @it.entities[i], id, CSize(sizeof(Body)), &bad)
     system: flecs.SystemDesc := {phase = flecs.OnUpdate, query = {expr = "Body"}, callback = tick}
-    flecs.systemFromDesc(world, &system)?
+    failing := flecs.systemFromDesc(world, &system)?
+    updates: ~Int := 0
+    cleanups: ~Int := 0
+    update: flecs.SystemDesc := {
+        phase = flecs.PostUpdate, ctx = &updates,
+        callback = (it: ~flecs.Iterator@): Void => flecs.deliverSystem(it, count)
+    }
+    cleanup: flecs.SystemDesc := {
+        phase = flecs.OnStore, ctx = &cleanups,
+        callback = (it: ~flecs.Iterator@): Void => flecs.deliverCallback(it, count)
+    }
+    flecs.systemFromDesc(world, &update)?
+    flecs.systemFromDesc(world, &cleanup)?
     failed: ~Bool := false
     flecs.progress(world, 0.01) !: flecs.CallbackFailed: failed = true
-    failed
+    unless failed and updates == 0 and cleanups == 1:
+        return false
+    flecs.delete(world, failing)!
+    flecs.progress(world, 0.01)!
+    updates == 1 and cleanups == 2
 
 check := (): Bool throws
         flecs.CallbackFailed, flecs.CallbackPanic!, flecs.ComponentAlignmentMismatch,

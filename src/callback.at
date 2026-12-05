@@ -9,6 +9,7 @@ type flecs_at_frame: world: raw.ecs_world_t@
 flecs_at_begin := (frame: ~flecs_at_frame@, world: raw.ecs_world_t@, workers: Bool): Void
 flecs_at_finish := (frame: ~flecs_at_frame@): Void throws CallbackFailed, CallbackPanic!
 flecs_at_deliver := (it: ~raw.ecs_iter_t@, action: Action): Void
+flecs_at_deliver_system := (it: ~raw.ecs_iter_t@, action: Action): Void
 flecs_at_attach := (world: ~raw.ecs_world_t@): Bool
 flecs_at_take := (world: raw.ecs_world_t@): Void throws CallbackFailed, CallbackPanic!
 

@@ -125,4 +125,6 @@ flecs.onFallibleEvent(world, flecs.OnSet, &desc, buildBody)!
 
 The binding supplies the C callback and preserves your descriptor’s `ctx`. For a native iterator callback you already own, `deliverCallback(it, action)` uses the same delivery mechanism. An immediate `set(...)!` delivers the first failure from that write. A queued write delivers it at the flush, for example `endReadonly(world)!` or `progress(world, dt)!`. Component writes can already have taken effect when the caller handles the failure. Nested calls have their own failure scope.
 
+Use `deliverSystem(it, action)` for a scheduled update that should skip its work after the current Flecs call has recorded a failure. The next call starts fresh. Cleanup systems can use `deliverCallback(it, action)` to run even after a failure. Worker actions already in flight can finish.
+
 The [API table](API.md) marks the operations that collect callback failures with `!`. For a raw or unmarked operation that may run your observer, call `takeCallbackFailure(world)!` immediately afterward. Worlds opened through the binding support this automatically. Call `attachCallbacks(world)?` once during setup for a world supplied by a native host. Drain pending failures before raw world teardown.

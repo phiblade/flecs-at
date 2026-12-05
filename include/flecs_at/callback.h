@@ -103,17 +103,26 @@ static inline struct at_exception *flecs_at_take(const ecs_world_t *world) {
     return err;
 }
 
+static inline flecs_at_frame *flecs_at_local_frame(const ecs_world_t *world) {
+    flecs_at_frame *frame = flecs_at_current;
+    while (frame && frame->world != world) frame = frame->outer;
+    return frame;
+}
+
+/* Caller holds the lock while looking up and using a published worker frame. */
+static inline flecs_at_frame *flecs_at_worker_frame(const ecs_world_t *world) {
+    flecs_at_frame *frame = flecs_at_workers;
+    while (frame && frame->world != world) frame = frame->worker_next;
+    return frame;
+}
+
 static inline void flecs_at_deliver(ecs_iter_t *it, flecs_at_action action) {
     struct at_exception *err = action(it);
     if (!err) return;
     const ecs_world_t *world = ecs_get_world(it->world);
-    flecs_at_frame *frame = flecs_at_current;
-    while (frame && frame->world != world) frame = frame->outer;
+    flecs_at_frame *frame = flecs_at_local_frame(world);
     flecs_at_acquire();
-    if (!frame) {
-        frame = flecs_at_workers;
-        while (frame && frame->world != world) frame = frame->worker_next;
-    }
+    if (!frame) frame = flecs_at_worker_frame(world);
     struct at_exception **slot = NULL;
     if (frame) slot = &frame->failure;
     else {
@@ -130,6 +139,23 @@ static inline void flecs_at_deliver(ecs_iter_t *it, flecs_at_action action) {
     if (!slot) {
         exit(at_uncaught(err));
     } else if (err) at_release(err);
+}
+
+/* A failed dispatch skips subsequent gameplay updates. Cleanup uses
+ * flecs_at_deliver and still runs. Already running workers finish normally. */
+static inline void flecs_at_deliver_system(ecs_iter_t *it, flecs_at_action action) {
+    const ecs_world_t *world = ecs_get_world(it->world);
+    flecs_at_frame *frame = flecs_at_local_frame(world);
+    bool failed = false;
+    if (frame && !frame->shared) {
+        failed = frame->failure != NULL;
+    } else if (frame || ecs_get_stage_count(world) > 1) {
+        flecs_at_acquire();
+        if (!frame) frame = flecs_at_worker_frame(world);
+        failed = frame && frame->failure;
+        flecs_at_unlock();
+    }
+    if (!failed) flecs_at_deliver(it, action);
 }
 
 /* Flecs owns the callback context once registration succeeds. Flecs may

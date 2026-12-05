@@ -445,7 +445,8 @@ import monitor: enableMonitor
 
 import callback:
     CallbackFailed, CallbackPanic, Action as CallbackAction,
-    flecs_at_deliver as deliverCallback, flecs_at_take as takeCallbackFailure
+    flecs_at_deliver as deliverCallback, flecs_at_deliver_system as deliverSystem,
+    flecs_at_take as takeCallbackFailure
 import operations: attachCallbacks
 import dispatch:
     progress, endReadonly, merge, modifiedId, clear, delete, deleteWith,
