@@ -1,3 +1,5 @@
+import dispatch as delivery
+import callback
 import raw
 import string
 import registration as err
@@ -104,21 +106,21 @@ lookupComponent := (world: World@, entity: Entity, c: Component): Entity throws
 set := (world: ~World@, entity: Entity, c: Component, value: Void@): Entity throws
     err.ComponentAlignmentMismatch, err.ComponentSizeMismatch, err.InvalidComponentLayout,
     err.InvalidRegistrationName, err.RegistrationNameInUse, ops.ComponentNotRegistered,
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation =>
+    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     if value == 0: throw ops.InvalidArgument{"ecs_set_id requires a value"}
     id := lookupComponent(world, entity, c)?
     if id == 0: throw ops.ComponentNotRegistered{err.snapshot(c.name)}
     if raw.ecs_stage_is_readonly(world): throw ops.InvalidOperation{"ecs_set_id on a read-only world"}
-    raw.ecs_set_id(world, entity, id, CSize(c.size), value)
+    delivery.set_id(world, entity, id, CSize(c.size), value)!
     entity
 
 # Each field is a component value. Apply writes in order and propagate the first failure.
 setAll := (world: ~World@, entity: Entity, fields: Structure): Entity throws
     err.ComponentAlignmentMismatch, err.ComponentSizeMismatch, err.InvalidComponentLayout,
     err.InvalidRegistrationName, err.RegistrationNameInUse, ops.ComponentNotRegistered,
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation =>
+    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     for field in fieldsof(fields):
-        set(world, entity, component(typeof(field)), &field)?
+        set(world, entity, component(typeof(field)), &field)!
     entity
 
 get := (world: World@, entity: Entity, c: Component): Void@ throws

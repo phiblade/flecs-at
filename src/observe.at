@@ -1,16 +1,56 @@
+import callback
 import raw
 import operations
 import calls
 import observerNative
 
 # Register a descriptor for one Flecs event. Keeps query, callback and context intact.
-onEvent := (world: ~raw.ecs_world_t@, event: raw.ecs_entity_t,
-            desc: ~raw.ecs_observer_desc_t@): raw.ecs_entity_t throws
-    calls.OperationFailed, operations.InvalidArgument, operations.InvalidEntity,
-    operations.InvalidOperation, operations.OutOfMemory =>
+onEvent := (
+        world: ~raw.ecs_world_t@,
+        event: raw.ecs_entity_t,
+        desc: ~raw.ecs_observer_desc_t@
+): raw.ecs_entity_t throws
+        calls.OperationFailed,
+        operations.InvalidArgument,
+        operations.InvalidEntity,
+        operations.InvalidOperation,
+        operations.OutOfMemory =>
     if world == 0 or desc == 0 or event == 0:
         throw operations.InvalidArgument{"onEvent"}
     unless raw.ecs_is_alive(world, event):
         throw operations.InvalidEntity{event}
     observerNative.flecs_at_observer_event(desc, event)
     calls.observerFromDesc(world, desc)?
+
+onFallibleEvent := (
+        world: ~raw.ecs_world_t@,
+        event: raw.ecs_entity_t,
+        desc: raw.ecs_observer_desc_t@,
+        action: callback.Action
+): raw.ecs_entity_t throws
+        callback.CallbackFailed,
+        callback.CallbackPanic!,
+        calls.OperationFailed,
+        operations.InvalidArgument,
+        operations.InvalidEntity,
+        operations.InvalidOperation,
+        operations.OutOfMemory =>
+    if desc == 0 or event == 0 or action == 0:
+        throw operations.InvalidArgument{"onFallibleEvent"}
+    operations.attachCallbacks(world)?
+    unless callback.flecs_at_callback_available(desc):
+        throw operations.InvalidArgument{"onFallibleEvent owns the callback"}
+    unless raw.ecs_is_alive(world, event):
+        throw operations.InvalidEntity{event}
+    capture := operations.beginCreation(world, "onFallibleEvent")?
+    memory: ~Bool := false
+    frame: ~callback.flecs_at_frame := {}
+    callback.flecs_at_begin(&frame, world, false)
+    id := callback.flecs_at_observe(world, event, desc, action, &memory)
+    callback.flecs_at_finish(&frame)!
+    if memory:
+        throw operations.OutOfMemory{"observer callback"}
+    if id == 0:
+        code := operations.failureCode("ecs_observer_init", operations.lastCode(capture))?
+        throw calls.OperationFailed{"ecs_observer_init", code}
+    id

@@ -19,13 +19,13 @@ exercise := (world: ~flecs.World@): Bool throws
     flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
     flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
     health := flecs.component(Health)
     armor := flecs.component(Armor)
     flecs.register(world, health)?
     flecs.register(world, armor)?
     actor := flecs.entity(world)?
-    flecs.setAll(world, actor, {Health{7}, Armor{3}})?
+    flecs.setAll(world, actor, {Health{7}, Armor{3}})!
     unregistered := flecs.findComponent(world, actor, Ammo)?
     flecs.register(world, flecs.component(Ammo))?
     absent := flecs.findComponent(world, actor, Ammo)?
@@ -34,7 +34,7 @@ exercise := (world: ~flecs.World@): Bool throws
             e.entity if string.strcmp(e.name.bytes, "Ammo") == 0 else flecs.Entity(0)
     terms := [flecs.input(armor), flecs.inOut(health)]
     flecs.onEach(world, "AddArmor", terms, 2, tick)?
-    flecs.progress(world, 0.1)
+    flecs.progress(world, 0.1)!
     changed := flecs.requireComponent(world, actor, Health)?
     unchanged := flecs.findComponent(world, actor, Armor)?
     not unregistered and not absent and missing == actor and @changed.points == 10 and @unchanged.points == 3
@@ -53,6 +53,6 @@ check := (): Bool throws
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
     flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
     flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed,
-    flecs.WorldCreationFailed =>
+    flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
     world := flecs.world()?
-    exercise(world) ?: *: flecs.close(world)?
+    exercise(world) !: *: flecs.close(world)!

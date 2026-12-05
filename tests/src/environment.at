@@ -1,0 +1,2 @@
+header "stdlib.h"
+getenv := (name: CChar@): ~CChar@

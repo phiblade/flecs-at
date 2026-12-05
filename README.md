@@ -36,13 +36,13 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 ## Run it
 
-The tested toolchain uses At `52c91a1` and ap `8e1b2c4`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/52c91a109c8483bb83bdd3f09c8a4db8f645cb09) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+The tested toolchain uses At `4a706d9` and ap `8e1b2c4`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/4a706d968122c4b2b12840d91229e84006278da4) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 From this checkout, build and run the example or the integration checks. The native-error fixture also checks the error-code mapping, stale diagnostics, and retry after failure.
 
 ```sh
 (cd examples/movement && ap build --release && ./bin/main)
-(cd tests && ap build --debug && ./bin/main)
+tests/run.sh
 tests/native-errors/run.sh
 ```
 
@@ -56,7 +56,7 @@ ap build
 ## Borrow and update components
 
 ```text
-flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})?
+flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})!
 p := flecs.requireComponent(world, actor, Position)?
 if v := flecs.findComponent(world, actor, Velocity)?:
     drawVelocity(@p.x, @p.y, @v.x, @v.y)
@@ -72,18 +72,18 @@ General JSON serialization, scripting, HTTP, timers, the full meta cursor API, a
 
 ## Contracts
 
-- `world()?` opens a world. Release it with `*: flecs.close(world)?` on the call that uses it. `progress(world, dt)` returns false when the world requests a normal quit.
+- `world()?` opens a world. Release it with `*: flecs.close(world)!` on the call that uses it. `progress(world, dt)!` returns false when the world requests a normal quit.
 - `entity(world)?` creates an entity. `named(world, name)?` finds or creates an entity in the current Flecs scope, so repeating the same name returns the same ID.
 - `query(world, expr)?` compiles a Flecs query expression. Release the query with `closeQuery(query)`. `requireVar(query, name)?` returns the variable index, including zero, or throws `MissingQueryVariable`. A valid query can match zero entities.
 - `component(T)` builds the descriptor from an At type’s declared name, size and alignment. Use an explicit `Component` descriptor to choose a different Flecs name.
 - `register(world, component)` returns a world-local entity ID. Repeated registration with the same root name, size, and alignment returns the same ID. A conflicting layout throws `ComponentSizeMismatch` or `ComponentAlignmentMismatch`, with the registered and requested values. The same description can be registered independently in another world.
-- `set(world, entity, component, &value)` copies the value into Flecs and returns the entity ID. A missing registration throws `ComponentNotRegistered`. `get` returns a borrowed read-only pointer, or null when the component is absent. `require` returns the same pointer and throws `MissingComponent` with the entity ID and component name when it is absent. All three operations throw on a dead entity or an incompatible component description. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
+- `set(world, entity, component, &value)!` copies the value into Flecs and returns the entity ID. A missing registration throws `ComponentNotRegistered`. `get` returns a borrowed read-only pointer, or null when the component is absent. `require` returns the same pointer and throws `MissingComponent` with the entity ID and component name when it is absent. All three operations throw on a dead entity or an incompatible component description. Supply the At type used to define the component. The caller is responsible for the safety of the source pointer and casts.
 - `onEach(world, name, terms, count, action)` installs an update system and returns its entity ID. A name collision throws `RegistrationNameInUse` and invalid terms throw `InvalidSystemTerms`. It accepts distinct, required, dense components owned by each matching entity. Names use root-level ASCII identifiers. The row API supports up to 32 terms within the SDK's configured limit. Create systems during world setup. Flecs releases the callback context when the system is deleted or the world closes.
-- `read(row, component)` borrows the current entity's component. `write` also requires an `inOut` term. A missing field, mismatched layout, or denied write returns null. Row and field pointers are valid only during the callback. An At callback must handle any exceptions before returning to Flecs.
-- Pass component values together with `flecs.setAll(world, actor, {position, velocity})?`. Register them under their declared type names. Writes happen in field order. If a write fails, the earlier writes remain in the world.
+- `read(row, component)` borrows the current entity's component. `write` also requires an `inOut` term. A missing field, mismatched layout, or denied write returns null. Row and field pointers are valid only during the callback. The row callback has a nonthrowing contract.
+- Pass component values together with `flecs.setAll(world, actor, {position, velocity})!`. Register them under their declared type names. Writes happen in field order. If a write fails, the earlier writes remain in the world.
 - For relationships use `pair`, `add`, `has`, `target`, `getId`, and `setId`. For batch queries use `cursor`, `advance`, and `requireColumn`. All 255 generated operations have public At names. Native descriptors expose the members supported by the header binding. Fixed-array members, including an observer descriptor’s event array, still require a native producer. [Complete At API and contracts](API.md) · [C ABI](src/raw.at)
 
-Operation failures are checked. A caller can use `?` to propagate them or `?:` to handle a specific condition. The binding checks known conflicts before invoking C. Errors that identify a component or system by name carry up to 63 bytes of that name in `name.bytes`. The copy stays NUL-terminated and valid after cleanup.
+Validation and native error codes raise checked exceptions. A dispatching operation can also propagate a callback panic. The binding checks known conflicts before invoking C. Errors that identify a component or system by name carry up to 63 bytes of that name in `name.bytes`. The copy stays NUL-terminated and valid after cleanup.
 
 Register during single-threaded world setup. Flecs shares its last logged error across worlds. On the setup thread, the binding clears it before a fallible native creation or close and reads it immediately on failure. Worker stages skip the shared diagnostic slot. Known native parameter, operation, name, and memory errors become specific exceptions. Other failures carry the original code in `RegistrationFailed`, `WorldCreationFailed`, `WorldCloseFailed`, `EntityCreationFailed`, or `QueryCreationFailed`. A zero code means no diagnostic was available. `WorldCloseFailed` also carries the native return status. Flecs failures that abort inside C cannot be caught after the call.
 
@@ -109,3 +109,20 @@ Use `onEvent(world, event, &desc)?` to register a single-event observer. Build w
 
 Call `flecs.enableMonitor(world)?` during startup to collect Flecs statistics and serve the read-only Explorer API on loopback port 27750. The native Flecs build needs its Stats and REST addons. The world services requests as it progresses and closes the server on shutdown.
 
+## Observer failures
+
+Register an At observer that can fail with `onFallibleEvent`. Its action may handle a problem locally or wrap it as `CallbackFailed` or `CallbackPanic!`. The wrapper keeps the original exception as its cause. Use a string literal for the operation so it stays valid after the callback returns.
+
+```text
+buildBody := (it: ~flecs.Iterator@): Void throws flecs.CallbackFailed, flecs.CallbackPanic! =>
+    build(it) !:
+        InvalidShape: flecs.CallbackFailed({"build body"})
+        PhysicsFault: flecs.CallbackPanic({"build body"})
+
+desc: flecs.ObserverDesc := {query = {expr = "Body"}, ctx = state}
+flecs.onFallibleEvent(world, flecs.OnSet, &desc, buildBody)!
+```
+
+The binding supplies the C callback and preserves your descriptor’s `ctx`. For a native iterator callback you already own, `deliverCallback(it, action)` uses the same delivery mechanism. An immediate `set(...)!` delivers the first failure from that write. A queued write delivers it at the flush, for example `endReadonly(world)!` or `progress(world, dt)!`. Component writes can already have taken effect when the caller handles the failure. Nested calls have their own failure scope.
+
+The [API table](API.md) marks the operations that collect callback failures with `!`. For a raw or unmarked operation that may run your observer, call `takeCallbackFailure(world)!` immediately afterward. Worlds opened through the binding support this automatically. Call `attachCallbacks(world)?` once during setup for a world supplied by a native host. Drain pending failures before raw world teardown.

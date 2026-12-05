@@ -1,3 +1,5 @@
+import dispatch
+import callback
 import calls
 import raw
 import flags
@@ -16,18 +18,18 @@ checkEntity := (world: World@, entity: Entity, id: Id, operation: CChar@): Bool 
     true
 
 add := (world: ~World@, entity: Entity, id: Id): Entity throws
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation =>
+    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     checkEntity(world, entity, id, "ecs_add_id")?
     unless raw.ecs_id_is_valid(world, id): throw ops.InvalidArgument{"ecs_add_id"}
     writable(world)?
-    raw.ecs_add_id(world, entity, id)
+    dispatch.add_id(world, entity, id)!
     entity
 
 remove := (world: ~World@, entity: Entity, id: Id): Entity throws
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation =>
+    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     checkEntity(world, entity, id, "ecs_remove_id")?
     writable(world)?
-    raw.ecs_remove_id(world, entity, id)
+    dispatch.remove_id(world, entity, id)!
     entity
 
 getId := (world: World@, entity: Entity, id: Id): Void@ throws
@@ -102,11 +104,11 @@ writable := (world: World@): Bool throws ops.InvalidOperation =>
     true
 
 setId := (world: ~World@, entity: Entity, id: Id, T: Type, value: Void@): Entity throws
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation =>
+    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     checkStorage(world, entity, id, sizeof(T), alignof(T))?
     if value == 0: throw ops.InvalidArgument{"ecs_set_id"}
     writable(world)?
-    raw.ecs_set_id(world, entity, id, CSize(sizeof(T)), value)
+    dispatch.set_id(world, entity, id, CSize(sizeof(T)), value)!
     entity
 
 ensureId := (world: ~World@, entity: Entity, id: Id, T: Type): ~Void@ throws

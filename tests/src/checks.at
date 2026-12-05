@@ -89,17 +89,17 @@ checkBatch := (world: ~flecs.World@): Void throws
     flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
     flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
     flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OutOfMemory,
-    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
     stamina := flecs.component(Stamina)
     team := flecs.component(Team)
     flecs.register(world, stamina)?
     actor := flecs.entity(world)?
-    partial := flecs.setAll(world, actor, {Stamina{7}, Team{2}}) ?:
+    partial := flecs.setAll(world, actor, {Stamina{7}, Team{2}}) !:
         flecs.ComponentNotRegistered: 0
     saved := Stamina@(flecs.require(world, actor, stamina)?)
     expect(partial == 0 and @saved.value == 7, "keep preceding batch writes")?
     flecs.register(world, team)?
-    updated := flecs.setAll(world, actor, {Stamina{11}, Team{3}})?
+    updated := flecs.setAll(world, actor, {Stamina{11}, Team{3}})!
     group := Team@(flecs.require(world, actor, team)?)
     expect(updated == actor and @group.id == 3, "set two component types")?
 
@@ -110,8 +110,8 @@ exercise := (first: ~flecs.World@, second: ~flecs.World@): Bool throws
     flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
     flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms, flecs.MissingComponent,
     flecs.MissingQueryVariable, flecs.OutOfMemory, flecs.QueryCreationFailed,
-    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
-    checkBatch(first)?
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
+    checkBatch(first)!
     checkQuery(first)?
     a := flecs.register(first, counter)?
     b := flecs.register(first, amount)?
@@ -160,43 +160,43 @@ exercise := (first: ~flecs.World@, second: ~flecs.World@): Bool throws
     ten: Number := {10}
     one: Number := {1}
     four: Number := {4}
-    expect(flecs.set(first, x, counter, &ten)? == x, "set x.counter")?
-    expect(flecs.set(first, x, amount, &one)? == x, "set x.amount")?
-    expect(flecs.set(first, y, counter, &ten)? == y, "set y.counter")?
-    expect(flecs.set(first, y, amount, &four)? == y, "set y.amount")?
-    expect(flecs.set(first, z, counter, &ten)? == z, "set z.counter")?
+    expect(flecs.set(first, x, counter, &ten)! == x, "set x.counter")?
+    expect(flecs.set(first, x, amount, &one)! == x, "set x.amount")?
+    expect(flecs.set(first, y, counter, &ten)! == y, "set y.counter")?
+    expect(flecs.set(first, y, amount, &four)! == y, "set y.amount")?
+    expect(flecs.set(first, z, counter, &ten)! == z, "set z.counter")?
     expect(flecs.get(first, z, amount)? == 0, "z has no Amount")?
     required: ~Bool := false
     flecs.require(first, z, amount) ?:
         flecs.MissingComponent: required = true
     expect(required, "require an absent component")?
     rejectedAccess: ~I64 := 0
-    flecs.set(first, z, wrong, &ten) ?:
+    flecs.set(first, z, wrong, &ten) !:
         flecs.ComponentSizeMismatch: rejectedAccess += 1
     flecs.get(first, z, wrong) ?:
         flecs.ComponentSizeMismatch: rejectedAccess += 1
-    flecs.set(first, z, absent, &ten) ?:
+    flecs.set(first, z, absent, &ten) !:
         flecs.ComponentNotRegistered: rejectedAccess += 1
-    flecs.set(first, z, counter, 0) ?:
+    flecs.set(first, z, counter, 0) !:
         flecs.InvalidArgument: rejectedAccess += 1
     gone := flecs.entity(first)?
-    flecs.delete(first, gone)
+    flecs.delete(first, gone)!
     flecs.get(first, gone, counter) ?:
         flecs.InvalidEntity: rejectedAccess += 1
     expect(rejectedAccess == 5, "distinguish invalid access from an absent component")?
     expect(flecs.get(first, z, absent)? == 0, "unregistered component is absent")?
-    expect(flecs.set(second, w, counter, &one)? == w, "set w.counter")?
-    expect(flecs.set(second, w, amount, &four)? == w, "set w.amount")?
-    flecs.progress(first, 0.25)
-    flecs.progress(second, 0.25)
+    expect(flecs.set(second, w, counter, &one)! == w, "set w.counter")?
+    expect(flecs.set(second, w, amount, &four)! == w, "set w.amount")?
+    flecs.progress(first, 0.25)!
+    flecs.progress(second, 0.25)!
     expect(value(first, x)? == 11, "verify x after Add")?
     expect(value(first, y)? == 14, "verify y after Add")?
     expect(value(first, z)? == 10, "verify unmatched z")?
     expect(value(second, w)? == 5, "verify w in the second world")?
-    flecs.delete(first, aSystem)
+    flecs.delete(first, aSystem)!
     terms := [flecs.inOut(counter)]
     doubled := flecs.onEach(first, "Double", terms, 1, twice)?
-    flecs.progress(first, 0.25)
+    flecs.progress(first, 0.25)!
     expect(doubled != 0, "install Double")?
     expect(value(first, x)? == 22, "double x")?
     expect(value(first, z)? == 20, "double z")?
@@ -214,11 +214,11 @@ checkSecond := (first: ~flecs.World@): Bool throws
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
     flecs.MissingComponent, flecs.MissingQueryVariable, flecs.OutOfMemory,
     flecs.QueryCreationFailed, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
-    flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
+    flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
     second := flecs.world()?
-    exercise(first, second) ?:
+    exercise(first, second) !:
         CheckFailure: (failure: CheckFailure) => report(failure)
-        *: flecs.close(second)?
+        *: flecs.close(second)!
 
 check := (): Bool throws
     flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
@@ -227,7 +227,7 @@ check := (): Bool throws
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
     flecs.MissingComponent, flecs.MissingQueryVariable, flecs.OutOfMemory,
     flecs.QueryCreationFailed, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
-    flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
+    flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
     first := flecs.world()?
-    checkSecond(first) ?:
-        *: flecs.close(first)?
+    checkSecond(first) !:
+        *: flecs.close(first)!

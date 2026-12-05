@@ -8,20 +8,20 @@ moveOnce := (world: ~World@): Bool throws
     flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
     flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
     flecs.register(world, position)?
     flecs.register(world, velocity)?
     terms := [flecs.inOut(position), flecs.input(velocity)]
     flecs.onEach(world, "Move", terms, 2, move)?
 
     actor := flecs.entity(world)?
-    flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})?
-    flecs.progress(world, 0.5)
+    flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})!
+    flecs.progress(world, 0.5)!
 
     p := flecs.requireComponent(world, actor, Position)?
     @p.x == 12 and @p.y == 19
 
 world := flecs.world()?
-ok := moveOnce(world) ?:
-    *: flecs.close(world)?
+ok := moveOnce(world) !:
+    *: flecs.close(world)!
 0 if ok else 1

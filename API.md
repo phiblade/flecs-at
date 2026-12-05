@@ -1,18 +1,18 @@
 # Flecs API in At
 
-Import `flecs` to use these functions and types. Each row identifies the underlying operation in the pinned Flecs SDK. The C preconditions for live handles, callback lifetimes, stages, thread affinity, and table locks still apply. At callbacks passed into Flecs must handle their exceptions before returning to C. [Native API documentation](https://www.flecs.dev/flecs/group__c.html)
+Import `flecs` to use these functions and types. Each row identifies the underlying operation in the pinned Flecs SDK. The C preconditions for live handles, callback lifetimes, stages, thread affinity, and table locks still apply. Operations marked `!` deliver escaping observer failures to their callers. See [callback delivery](README.md#observer-failures) for the checked and panic contracts. [Native API documentation](https://www.flecs.dev/flecs/group__c.html)
 
 Handles and arrays returned by lookups and iteration borrow Flecs storage. Complete an iterator or release it once with `closeIterator` on early exit. `cursor` and `closeCursor` track that distinction for query iteration. Pass strings returned by the allocating string operations to `freeString` to use Flecs’ configured allocator. Lookup names and symbols are borrowed.
 
 For components registered under their At names, `findComponent(world, entity, T)?` and `requireComponent(world, entity, T)?` return borrowed `T@` pointers. In an `onEach` callback, `readAs(row, T)` returns `T@` and `writeAs(row, T)` returns `~T@`. The compiler specializes the return type, and the existing registration and access checks select the matching component. Use the descriptor forms for custom Flecs names. [Typed access example](examples/movement/src/movement.at)
 
-Size-sensitive component access takes a type argument to derive the native size. Use `setId(world, entity, id, Position, &position)?` with component or pair IDs. The caller must supply storage of that type. `field` and `fieldAt` yield a borrowed read-only pointer. Use `mutableField`, `mutableBaseField`, or `mutableFieldAt` for writable storage. `requireColumn` also requires the column to be present and owned by the matched entity. A derived component has the stride reported by `fieldStride`. An initialized `QueryCursor` owns its iterator and should not be copied after iteration starts.
+Size-sensitive component access takes a type argument to derive the native size. Use `setId(world, entity, id, Position, &position)!` with component or pair IDs. The caller must supply storage of that type. `field` and `fieldAt` yield a borrowed read-only pointer. Use `mutableField`, `mutableBaseField`, or `mutableFieldAt` for writable storage. `requireColumn` also requires the column to be present and owned by the matched entity. A derived component has the stride reported by `fieldStride`. An initialized `QueryCursor` owns its iterator and should not be copied after iteration starts.
 
 `?` marks a checked call in the table. A native operation with no failure return retains its C preconditions. Failure results from descriptor setup use the existing checked diagnostic types when Flecs supplies a recognized code. Other failures carry the operation name in `OperationFailed`. Its code is zero when the binding has no fresh diagnostic it can safely attribute to this call.
 
 | Native operation | At name | Result or ownership |
 | --- | --- | --- |
-| `ecs_add_id` | `add?` | Validates the entity and returns its ID after the mutation. |
+| `ecs_add_id` | `add!` | Validates the entity and returns its ID after the mutation. |
 | `ecs_add_path_w_sep` | `addPath?` | Entity ID. Zero can also designate the root. |
 | `ecs_atfini` | `onWorldClose` | Performs the operation. |
 | `ecs_auto_override_id` | `autoOverride` | Performs the operation. |
@@ -22,21 +22,21 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_children` | `children` | An iterator that iterates all children of the parent. |
 | `ecs_children_next` | `childrenNext` | True if the iterator has more results, false if not. |
 | `ecs_children_w_rel` | `childrenWithRel` | An iterator that iterates all children of the parent. |
-| `ecs_clear` | `clear` | Performs the operation. |
+| `ecs_clear` | `clear!` | Performs the operation. |
 | `ecs_clone` | `clone?` | The destination entity. |
 | `ecs_component_init` | `componentFromDesc?` | A handle to the new or existing component, or 0 if failed. |
 | `ecs_count_id` | `countWith` | The number of entities that have the ID. |
-| `ecs_delete` | `delete` | Performs the operation. |
+| `ecs_delete` | `delete!` | Performs the operation. |
 | `ecs_delete_empty_tables` | `deleteEmptyTables` | The index + 1 of the table where the function stopped, or 0 if the function scanned all tables. The return value can be used as the offset for the next call. |
-| `ecs_delete_with` | `deleteWith` | Performs the operation. |
+| `ecs_delete_with` | `deleteWith!` | Performs the operation. |
 | `ecs_dim` | `dim` | Performs the operation. |
 | `ecs_each_id` | `eachId` | An iterator that iterates all entities with the (component) ID. |
 | `ecs_each_next` | `eachNext` | True if the iterator has more results, false if not. |
-| `ecs_emit` | `emit` | Performs the operation. |
+| `ecs_emit` | `emit!` | Performs the operation. |
 | `ecs_emplace_id` | `emplaceId?` | Returns `Emplaced` with borrowed storage and `isNew`. Initialize new storage. |
 | `ecs_enable` | `enable` | Performs the operation. |
 | `ecs_enable_id` | `enableId` | Performs the operation. |
-| `ecs_enqueue` | `enqueue` | Performs the operation. |
+| `ecs_enqueue` | `enqueue!` | Performs the operation. |
 | `ecs_ensure_id` | `ensureId?` | Borrowed mutable component storage. |
 | `ecs_entity_init` | `entityFromDesc?` | A handle to the new or existing entity, or 0 if failed. |
 | `ecs_entity_str` | `entityString?` | Owned string. Release with `freeString`. |
@@ -54,9 +54,9 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_field_src` | `fieldSrc` | The source for the field. |
 | `ecs_field_stride` | `fieldStride` | The storage stride for the field. |
 | `ecs_field_w_size` | `field?` | Borrowed dense field or null if unset. |
-| `ecs_fini` | `close?` | Closes the world. Nonzero native exit status throws. |
+| `ecs_fini` | `close!` | Closes the world. Nonzero native exit status throws. |
 | `ecs_frame_begin` | `frameBegin` | The provided delta_time, or measured time if 0 was provided. |
-| `ecs_frame_end` | `frameEnd` | Performs the operation. |
+| `ecs_frame_end` | `frameEnd!` | Performs the operation. |
 | `ecs_get_alive` | `aliveId` | The alive entity ID if there is one, or 0 if the ID is not alive. |
 | `ecs_get_binding_ctx` | `bindingContext` | The context set with ecs_set_binding_ctx(). If no context was set, the function returns NULL. |
 | `ecs_get_build_info` | `getBuildInfo` | A struct with information about the current Flecs build. |
@@ -139,9 +139,9 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_make_pair` | `pair` | A pair ID. |
 | `ecs_measure_frame_time` | `measureFrameTime` | Performs the operation. |
 | `ecs_measure_system_time` | `measureSystemTime` | Performs the operation. |
-| `ecs_merge` | `merge` | Performs the operation. |
+| `ecs_merge` | `merge!` | Performs the operation. |
 | `ecs_mini` | `minimalWorld?` | Owned world. Release with `close`. |
-| `ecs_modified_id` | `modifiedId` | Performs the operation. |
+| `ecs_modified_id` | `modifiedId!` | Performs the operation. |
 | `ecs_new` | `entity?` | New entity ID. |
 | `ecs_new_from_path_w_sep` | `entityFromPath?` | New or existing entity ID. Zero can also designate the root. |
 | `ecs_new_low_id` | `newLowId?` | The new component ID. |
@@ -156,7 +156,7 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_page_next` | `pageNext` | True if the iterator has more results, false if not. |
 | `ecs_pipeline_init` | `pipelineFromDesc?` | The pipeline, 0 if failed. |
 | `ecs_pipeline_update` | `pipelineUpdate?` | The pipeline entity, or 0 if the operation failed. |
-| `ecs_progress` | `progress` | False on a normal quit request. |
+| `ecs_progress` | `progress!` | False on a normal quit request. |
 | `ecs_query_args_parse` | `parseQueryArgs?` | Borrowed pointer to the remaining input. Malformed input throws. |
 | `ecs_query_changed` | `queryChanged` | True if entities changed, otherwise false. |
 | `ecs_query_count` | `queryCount` | The number of matched entities. |
@@ -184,20 +184,20 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_query_var_name` | `queryVarName` | The variable name. |
 | `ecs_quit` | `quit` | Performs the operation. |
 | `ecs_readonly_begin` | `beginReadonly` | Previous read-only state. |
-| `ecs_readonly_end` | `endReadonly` | Performs the operation. |
+| `ecs_readonly_end` | `endReadonly!` | Performs the operation. |
 | `ecs_ref_from_ptr` | `refFromPtr` | The reference. |
 | `ecs_ref_get_id` | `refGetId` | Borrowed component pointer, or null when absent. |
 | `ecs_ref_init_id` | `refInitId` | Component reference by value. |
 | `ecs_ref_modified_id` | `refModifiedId` | Performs the operation. |
 | `ecs_ref_update` | `refUpdate` | Updates a reference in place. |
-| `ecs_remove_all` | `removeAll` | Performs the operation. |
-| `ecs_remove_id` | `remove?` | Validates the entity and returns its ID after the mutation. |
+| `ecs_remove_all` | `removeAll!` | Performs the operation. |
+| `ecs_remove_id` | `remove!` | Validates the entity and returns its ID after the mutation. |
 | `ecs_reset_clock` | `resetClock` | Performs the operation. |
-| `ecs_run` | `run` | Interrupting entity ID, or zero on normal completion. |
+| `ecs_run` | `run!` | Interrupting entity ID, or zero on normal completion. |
 | `ecs_run_aperiodic` | `runAperiodic` | Performs the operation. |
-| `ecs_run_pipeline` | `runPipeline` | Performs the operation. |
+| `ecs_run_pipeline` | `runPipeline!` | Performs the operation. |
 | `ecs_run_post_frame` | `runPostFrame` | Performs the operation. |
-| `ecs_run_worker` | `runWorker` | Interrupting entity ID, or zero on normal completion. |
+| `ecs_run_worker` | `runWorker!` | Interrupting entity ID, or zero on normal completion. |
 | `ecs_search` | `search` | The index of the ID in the table type. |
 | `ecs_search_offset` | `searchOffset` | The index of the ID in the table type. |
 | `ecs_search_relation` | `searchRelation` | The index of the component in the table type. |
@@ -207,7 +207,7 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_set_child_order` | `setChildOrder` | Performs the operation. |
 | `ecs_set_ctx` | `setContext` | Performs the operation. |
 | `ecs_set_hooks_id` | `setHooksId` | Performs the operation. |
-| `ecs_set_id` | `setId?` | Copies the value and returns the entity. Checks liveness and size/alignment. |
+| `ecs_set_id` | `setId!` | Copies the value and returns the entity. Checks liveness and size/alignment. |
 | `ecs_set_lookup_path` | `setLookupPath` | The current lookup path array. |
 | `ecs_set_name` | `setName?` | The provided entity, or a new entity if 0 was provided. |
 | `ecs_set_name_prefix` | `setNamePrefix` | The previous prefix. |
@@ -232,7 +232,7 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_system_set_group` | `systemSetGroup` | Performs the operation. |
 | `ecs_system_update` | `systemUpdate?` | The system entity, or 0 if the operation failed. |
 | `ecs_table_add_id` | `tableAddId?` | The resulting table. |
-| `ecs_table_clear_entities` | `tableClearEntities` | Performs the operation. |
+| `ecs_table_clear_entities` | `tableClearEntities!` | Performs the operation. |
 | `ecs_table_column_count` | `tableColumnCount` | The number of columns in the table. |
 | `ecs_table_column_to_type_index` | `tableColumnToTypeIndex` | The index in the table type. |
 | `ecs_table_count` | `tableCount` | The number of entities in the table. |

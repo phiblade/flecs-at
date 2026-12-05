@@ -1,2 +1,2 @@
 import fixture
-0 if fixture.check()? else 1
+0 if fixture.check()! else 1

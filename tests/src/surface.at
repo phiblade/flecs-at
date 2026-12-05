@@ -32,23 +32,23 @@ checkWorld := (world: ~World@): Bool throws
     flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
     flecs.OutOfMemory, flecs.QueryCreationFailed, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory =>
+    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
     owner := flecs.named(world, "Owner")?
     target := flecs.entity(world)?
     marker := flecs.register(world, flecs.component(Marker))?
     value: Marker := {17}
     key := flecs.pair(marker, target)
     expect(flecs.lookup(world, "Absent") == 0 and flecs.getId(world, owner, key)? == 0, "ordinary absence")?
-    flecs.setId(world, owner, key, Marker, &value)?
+    flecs.setId(world, owner, key, Marker, &value)!
     expect(flecs.has(world, owner, key) and flecs.target(world, owner, marker, 0) == target, "pair lookup")?
     got := Marker@(flecs.getId(world, owner, key)?)
     expect(@got.value == 17, "pair value")?
-    mismatch := flecs.setId(world, owner, key, U8, &value) ?:
+    mismatch := flecs.setId(world, owner, key, U8, &value) !:
         flecs.InvalidArgument: 0
     expect(mismatch == 0 and @got.value == 17, "rejected write changed stored value")?
-    flecs.remove(world, owner, key)?
+    flecs.remove(world, owner, key)!
     expect(flecs.target(world, owner, marker, 0) == 0, "missing target")?
-    flecs.setId(world, owner, marker, Marker, &value)?
+    flecs.setId(world, owner, marker, Marker, &value)!
     q := flecs.query(world, "[in] Marker")?
     inspect(world, owner, q) ?: *: flecs.closeQuery(q)
     named := flecs.entityPath(world, 0, owner, ".", 0)?
@@ -78,6 +78,6 @@ check := (): Bool throws
     flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
     flecs.OutOfMemory, flecs.QueryCreationFailed, flecs.RegistrationFailed,
     flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed,
-    flecs.WorldCreationFailed =>
+    flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
     world := flecs.world()?
-    checkWorld(world) ?: *: flecs.close(world)?
+    checkWorld(world) !: *: flecs.close(world)!

@@ -1,3 +1,5 @@
+import dispatch
+import callback
 import raw
 import registration as err
 
@@ -29,14 +31,17 @@ world := (): ~World@ throws InvalidArgument, InvalidOperation, OutOfMemory, Worl
     raw.ecs_log_last_error()
     result := raw.ecs_init()
     if result == 0: throw WorldCreationFailed{failureCode("ecs_init", raw.ecs_log_last_error())?}
+    unless callback.flecs_at_attach(result):
+        raw.ecs_fini(result)
+        throw OutOfMemory{"callback state"}
     result
 
 close := (world: ~World@): CInt throws
-    InvalidArgument, InvalidOperation, OutOfMemory, WorldCloseFailed =>
+    InvalidArgument, InvalidOperation, OutOfMemory, WorldCloseFailed, callback.CallbackFailed, callback.CallbackPanic! =>
     if world == 0: throw InvalidArgument{"ecs_fini"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world) or raw.ecs_is_fini(world): throw InvalidOperation{"ecs_fini"}
     raw.ecs_log_last_error()
-    status := raw.ecs_fini(world)
+    status := dispatch.fini(world)!
     if status != 0: throw WorldCloseFailed{status, failureCode("ecs_fini", raw.ecs_log_last_error())?}
     status
 
@@ -88,3 +93,10 @@ requireVar := (query: Query@, name: CChar@): I32 throws InvalidArgument, Missing
     index := raw.ecs_query_find_var(query, name)
     if index < 0: throw MissingQueryVariable{err.snapshot(name)}
     index
+
+# Borrow a Flecs world created by another native library.
+attachCallbacks := (world: ~World@): Void throws InvalidArgument, InvalidOperation, OutOfMemory =>
+    if world == 0: throw InvalidArgument{"attachCallbacks"}
+    if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world) or raw.ecs_is_fini(world):
+        throw InvalidOperation{"attachCallbacks"}
+    unless callback.flecs_at_attach(world): throw OutOfMemory{"callback state"}

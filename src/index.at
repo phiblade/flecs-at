@@ -203,22 +203,17 @@ import raw:
     ecs_children as children,
     ecs_children_next as childrenNext,
     ecs_children_w_rel as childrenWithRel,
-    ecs_clear as clear,
 import calls: clone, componentFromDesc
 import raw:
     ecs_count_id as countWith,
-    ecs_delete as delete,
     ecs_delete_empty_tables as deleteEmptyTables,
-    ecs_delete_with as deleteWith,
     ecs_dim as dim,
     ecs_each_id as eachId,
     ecs_each_next as eachNext,
-    ecs_emit as emit,
 import access: emplaceId
 import raw:
     ecs_enable as enable,
     ecs_enable_id as enableId,
-    ecs_enqueue as enqueue,
 import access: ensureId
 import calls: entityFromDesc, entityString
 import raw:
@@ -239,7 +234,6 @@ import raw:
 import access: field
 import raw:
     ecs_frame_begin as frameBegin,
-    ecs_frame_end as frameEnd,
     ecs_get_alive as aliveId,
     ecs_get_binding_ctx as bindingContext,
     ecs_get_build_info as getBuildInfo,
@@ -324,9 +318,7 @@ import raw:
     ecs_make_pair as pair,
     ecs_measure_frame_time as measureFrameTime,
     ecs_measure_system_time as measureSystemTime,
-    ecs_merge as merge,
 import calls: minimalWorld
-import raw: ecs_modified_id as modifiedId
 import access: entityFromPath
 import calls: newLowId, entityWithId, entityWithParent, entityWithTable
 import raw: ecs_observer_get as observerGet
@@ -336,7 +328,6 @@ import raw:
     ecs_page_iter as pageIter,
     ecs_page_next as pageNext,
 import calls: pipelineFromDesc, pipelineUpdate
-import raw: ecs_progress as progress
 import calls: parseQueryArgs
 import raw:
     ecs_query_changed as queryChanged,
@@ -368,21 +359,16 @@ import raw:
     ecs_query_var_name as queryVarName,
     ecs_quit as quit,
     ecs_readonly_begin as beginReadonly,
-    ecs_readonly_end as endReadonly,
     ecs_ref_from_ptr as refFromPtr,
     ecs_ref_get_id as refGetId,
     ecs_ref_init_id as refInitId,
     ecs_ref_modified_id as refModifiedId,
     ecs_ref_update as refUpdate,
-    ecs_remove_all as removeAll,
 import access: remove
 import raw:
     ecs_reset_clock as resetClock,
-    ecs_run as run,
     ecs_run_aperiodic as runAperiodic,
-    ecs_run_pipeline as runPipeline,
     ecs_run_post_frame as runPostFrame,
-    ecs_run_worker as runWorker,
     ecs_search as search,
     ecs_search_offset as searchOffset,
     ecs_search_relation as searchRelation,
@@ -418,7 +404,6 @@ import calls: systemFromDesc
 import raw: ecs_system_set_group as systemSetGroup
 import calls: systemUpdate, tableAddId
 import raw:
-    ecs_table_clear_entities as tableClearEntities,
     ecs_table_column_count as tableColumnCount,
     ecs_table_column_to_type_index as tableColumnToTypeIndex,
     ecs_table_count as tableCount,
@@ -455,5 +440,13 @@ import raw:
     ecs_worker_iter as workerIter,
     ecs_worker_next as workerNext,
     ecs_world_get_flags as worldGetFlags,
-import observe: onEvent
+import observe: onEvent, onFallibleEvent
 import monitor: enableMonitor
+
+import callback:
+    CallbackFailed, CallbackPanic, Action as CallbackAction,
+    flecs_at_deliver as deliverCallback, flecs_at_take as takeCallbackFailure
+import operations: attachCallbacks
+import dispatch:
+    progress, endReadonly, merge, modifiedId, clear, delete, deleteWith,
+    emit, enqueue, removeAll, run, runPipeline, runWorker, frameEnd, tableClearEntities,

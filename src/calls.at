@@ -1,3 +1,4 @@
+import callback
 import raw
 import flags
 import operations as ops
@@ -63,6 +64,9 @@ worldWithArgs := (argc: CInt, argv: ~CChar~@@): ~raw.ecs_world_t@ throws
     raw.ecs_log_last_error()
     result := raw.ecs_init_w_args(argc, argv)
     if result == 0: throw ops.WorldCreationFailed{ops.failureCode("ecs_init_w_args", raw.ecs_log_last_error())?}
+    unless callback.flecs_at_attach(result):
+        raw.ecs_fini(result)
+        throw ops.OutOfMemory{"callback state"}
     result
 
 insertValues := (world: ~raw.ecs_world_t@, values: raw.ecs_value_t@): raw.ecs_entity_t throws
@@ -78,6 +82,9 @@ minimalWorld := (): ~raw.ecs_world_t@ throws
     raw.ecs_log_last_error()
     result := raw.ecs_mini()
     if result == 0: throw ops.WorldCreationFailed{ops.failureCode("ecs_mini", raw.ecs_log_last_error())?}
+    unless callback.flecs_at_attach(result):
+        raw.ecs_fini(result)
+        throw ops.OutOfMemory{"callback state"}
     result
 
 newLowId := (world: ~raw.ecs_world_t@): raw.ecs_entity_t throws

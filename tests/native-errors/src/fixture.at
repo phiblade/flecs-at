@@ -75,17 +75,17 @@ check := (): Bool throws
     flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
     flecs.InvalidRegistrationParameter, flecs.OutOfMemory, flecs.QueryCreationFailed,
     flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
-    flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
+    flecs.WorldCloseFailed, flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
     caught: ~Bool := false
     fail_native(worldInit, 0)
     flecs.world() ?:
         flecs.WorldCreationFailed: caught = true
     world := flecs.world()?
     valid := checkWorld(world) ?:
-        *: flecs.close(world)?
+        *: flecs.close(world)!
     closing := flecs.world()?
     fail_native(worldFini, 9003)
-    status := flecs.close(closing) ?:
+    status := flecs.close(closing) !:
         flecs.WorldCloseFailed: (e: flecs.WorldCloseFailed) =>
             -1 if e.status == -1 and e.code == 9003 else 0
     caught and valid and status == -1

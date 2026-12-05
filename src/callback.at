@@ -1,0 +1,22 @@
+header "flecs_at/callback.h"
+import raw
+
+struct CallbackFailed: operation: CChar@
+struct CallbackPanic: operation: CChar@
+type Action = (~raw.ecs_iter_t@): Void throws CallbackFailed, CallbackPanic!
+
+type flecs_at_frame: world: raw.ecs_world_t@
+flecs_at_begin := (frame: ~flecs_at_frame@, world: raw.ecs_world_t@, workers: Bool): Void
+flecs_at_finish := (frame: ~flecs_at_frame@): Void throws CallbackFailed, CallbackPanic!
+flecs_at_deliver := (it: ~raw.ecs_iter_t@, action: Action): Void
+flecs_at_attach := (world: ~raw.ecs_world_t@): Bool
+flecs_at_take := (world: raw.ecs_world_t@): Void throws CallbackFailed, CallbackPanic!
+
+flecs_at_callback_available := (desc: raw.ecs_observer_desc_t@): Bool
+flecs_at_observe := (
+        world: ~raw.ecs_world_t@,
+        event: raw.ecs_entity_t,
+        desc: raw.ecs_observer_desc_t@,
+        action: Action,
+        outOfMemory: ~Bool@
+): raw.ecs_entity_t
