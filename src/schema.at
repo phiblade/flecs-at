@@ -4,7 +4,7 @@ import each
 import registration
 import operations
 import metaNative as meta
-import string
+import @string
 
 struct SchemaError:
     name: registration.RegistrationName

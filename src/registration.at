@@ -1,5 +1,5 @@
 import raw
-import string
+import @string
 
 # Exceptions can outlive the world and the caller's name buffer.
 struct RegistrationName: bytes: ~CChar[64]

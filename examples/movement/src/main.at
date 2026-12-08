@@ -1,5 +1,5 @@
-import flecs
-import flecs: World
+import @flecs
+import @flecs: World
 import movement: Position, Velocity, position, velocity, move
 
 moveOnce := (world: ~World@): Bool throws

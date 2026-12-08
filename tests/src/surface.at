@@ -1,6 +1,6 @@
-import flecs
-import flecs: World, Entity
-import string
+import @flecs
+import @flecs: World, Entity
+import @string
 
 struct Marker: value: I64
 struct Failed: message: CChar@

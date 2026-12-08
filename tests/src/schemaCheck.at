@@ -1,6 +1,6 @@
-import flecs
-import flecs.schema as schema
-import flecs: World
+import @flecs
+import @flecs.schema as schema
+import @flecs: World
 
 struct Counter:
     value: I64
