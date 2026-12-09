@@ -1,6 +1,6 @@
 import environment
-import flecs
-import flecs.raw as raw
+import @flecs
+import @flecs.raw as raw
 
 struct Body: mode: Int
 struct BodyError: entity: flecs.Entity

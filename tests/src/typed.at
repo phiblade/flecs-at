@@ -1,5 +1,5 @@
-import flecs
-import string
+import @flecs
+import @string
 
 struct Health: points: ~Int
 struct Armor: points: Int

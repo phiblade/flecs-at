@@ -1,5 +1,5 @@
-import flecs
-import flecs: Iterator, World
+import @flecs
+import @flecs: Iterator, World
 
 notice := (it: ~Iterator@): Void =>
     seen := ~Int@(@it.ctx)
