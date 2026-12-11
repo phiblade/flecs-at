@@ -36,6 +36,8 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 The tested toolchain uses At `5f15f53` (`atc`) and ap `fa6fe7e`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/5f15f532ec55fda3cfa295f18c60df507c2fbb77) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
+Run `pat src examples tests` before committing At changes. The integration suite checks formatting.
+
 From this checkout, build and run the example or the integration checks. The native-error fixture also checks the error-code mapping, stale diagnostics, and retry after failure.
 
 ```sh
@@ -87,7 +89,7 @@ Register during single-threaded world setup. Flecs shares its last logged error 
 
 ## Regenerate the raw declarations
 
-The checked-in binding builds without Python. Regeneration uses libclang, matching Python `clang` bindings, and the pinned Flecs source checkout.
+The checked-in binding builds without Python. Regeneration uses libclang, matching Python `clang` bindings, and the pinned Flecs source checkout. Keep `pat` on PATH so raw declarations are formatted consistently.
 
 ```sh
 python3 -m pip install clang==19.1.7

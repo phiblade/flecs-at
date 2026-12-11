@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
+pat --check ../src ../examples src native-errors/src
 for profile in --debug --release; do
     ap build "$profile" --exception-slots 2
     ./bin/main

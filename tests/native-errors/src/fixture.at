@@ -23,15 +23,19 @@ registrations := (world: ~$flecs.raw.ecs_world_t@): Bool throws
     $flecs.RegistrationOutOfMemory =>
     component: $flecs.Component := {"Retry", 8, 8}
     noCode := attempt(world, component, 0) ?:
-        $flecs.RegistrationFailed: (e: $flecs.RegistrationFailed) => e.code == 0 and $string.strcmp(e.operation, "ecs_component_init") == 0
+        $flecs.RegistrationFailed: (e: $flecs.RegistrationFailed) =>
+            e.code == 0 and $string.strcmp(e.operation, "ecs_component_init") == 0
     unknown := attempt(world, component, 9001) ?:
         $flecs.RegistrationFailed: (e: $flecs.RegistrationFailed) => e.code == 9001
     memory := attempt(world, component, $flecs.raw.ECS_OUT_OF_MEMORY) ?:
         $flecs.RegistrationOutOfMemory: true
     name := attempt(world, component, $flecs.raw.ECS_ALREADY_DEFINED) ?:
-        $flecs.RegistrationNameInUse: (e: $flecs.RegistrationNameInUse) => e.code == $flecs.raw.ECS_ALREADY_DEFINED
+        $flecs.RegistrationNameInUse: (e: $flecs.RegistrationNameInUse) =>
+            e.code == $flecs.raw.ECS_ALREADY_DEFINED
     recovered := $flecs.register(world, component)?
-    noCode and unknown and memory and name and recovered != 0 and $flecs.register(world, component)? == recovered
+    noCode and unknown and memory and name and recovered != 0 and $flecs.register(
+        world, component
+    )? == recovered
 
 creations := (world: ~$flecs.raw.ecs_world_t@): Bool throws
     $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidOperation, $flecs.OutOfMemory,

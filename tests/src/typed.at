@@ -5,9 +5,7 @@ struct Ammo: points: Int
 tick := (row: $flecs.Row@): Void =>
     health := $flecs.writeAs(row, Health)
     armor := $flecs.readAs(row, Armor)
-    if health and armor and not $flecs.writeAs(
-        row, Armor
-    ) and not $flecs.readAs(row, Ammo):
+    if health and armor and not $flecs.writeAs(row, Armor) and not $flecs.readAs(row, Ammo):
         @health.points += @armor.points
 
 exercise := (world: ~$flecs.World@): Bool throws

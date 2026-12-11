@@ -5,7 +5,8 @@ struct Marker: value: I64
 struct Failed: message: CChar@
 
 expect := (ok: Bool, message: CChar@): Bool throws Failed =>
-    unless ok: throw Failed{message}
+    unless ok:
+        throw Failed{message}
     true
 
 inspect := (world: ~World@, owner: Entity, query: ~$flecs.Query@): Bool throws
@@ -37,9 +38,11 @@ checkWorld := (world: ~World@): Bool throws
     marker := $flecs.register(world, $flecs.component(Marker))?
     value: Marker := {17}
     key := $flecs.pair(marker, target)
-    expect($flecs.lookup(world, "Absent") == 0 and $flecs.getId(world, owner, key)? == 0, "ordinary absence")?
+    expect($flecs.lookup(world, "Absent") == 0 and $flecs.getId(world, owner, key)? == 0,
+           "ordinary absence")?
     $flecs.setId(world, owner, key, Marker, &value)!
-    expect($flecs.has(world, owner, key) and $flecs.target(world, owner, marker, 0) == target, "pair lookup")?
+    expect($flecs.has(world, owner, key) and $flecs.target(world, owner, marker, 0) == target,
+           "pair lookup")?
     got := Marker@($flecs.getId(world, owner, key)?)
     expect(@got.value == 17, "pair value")?
     mismatch := $flecs.setId(world, owner, key, U8, &value) !:
@@ -62,7 +65,8 @@ checkWorld := (world: ~World@): Bool throws
     query := $flecs.queryFromDesc(world, &desc)?
     exhausted: ~$flecs.QueryCursor := $flecs.cursor(world, query)?
     expect($flecs.advance(&exhausted), "first batch")?
-    expect(not $flecs.advance(&exhausted) and not $flecs.advance(&exhausted), "exhaustion is stable")?
+    expect(not $flecs.advance(&exhausted) and not $flecs.advance(&exhausted),
+           "exhaustion is stable")?
     $flecs.closeCursor(&exhausted)
     count := $flecs.queryCount(query)
     $flecs.closeQuery(query)

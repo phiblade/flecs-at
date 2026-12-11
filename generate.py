@@ -2,7 +2,9 @@
 import argparse
 import os
 from pathlib import Path
+import subprocess
 import sys
+from tempfile import TemporaryDirectory
 
 from clang import cindex as c
 
@@ -99,12 +101,12 @@ def generate(header, clang_args):
                 raise Unsupported(spelling)
             params = [translate(arg, needed) for arg in proto.argument_types()]
             result = translate(proto.get_result(), needed)
-            declarations[spelling] = f'type {spelling} = ({", ".join(params)}): {result}'
+            declarations[spelling] = f'alias {spelling} = ({", ".join(params)}): {result}'
         else:
             if canonical.kind == c.TypeKind.ENUM:
                 raise Unsupported(spelling)
             result = translate(decl, needed)
-            declarations[spelling] = f'type {spelling} = {result}'
+            declarations[spelling] = f'alias {spelling} = {result}'
         return spelling
 
     used = set()
@@ -175,6 +177,11 @@ if __name__ == '__main__':
     if os.getenv('LIBCLANG_FILE'):
         c.Config.set_library_file(os.environ['LIBCLANG_FILE'])
     content = generate(args.checkout.resolve() / 'include/flecs.h', args.clang_arg)
+    with TemporaryDirectory() as work:
+        generated = Path(work) / 'raw.at'
+        generated.write_text(content)
+        subprocess.run(['pat', str(generated)], check=True)
+        content = generated.read_text()
     output = Path(__file__).parent / 'src/raw.at'
     if args.check:
         if output.read_text() != content:

@@ -15,10 +15,8 @@ type ecs_vector_desc_t:
     entity: Entity
     type: Entity
 
-ecs_struct_add_member := (world: ~World@, id: Entity,
-                          data: ecs_member_t@): CInt
-ecs_struct_get_member := (world: ~World@, id: Entity,
-                          name: CChar@): ~ecs_member_t@
+ecs_struct_add_member := (world: ~World@, id: Entity, data: ecs_member_t@): CInt
+ecs_struct_get_member := (world: ~World@, id: Entity, name: CChar@): ~ecs_member_t@
 ecs_vector_init := (world: ~World@, desc: ecs_vector_desc_t@): Entity
 type EcsVector:
     type: Entity
@@ -34,5 +32,4 @@ FLECS_IDecs_entity_tID_: Entity
 FLECS_IDecs_byte_tID_: Entity
 
 type ecs_allocator_t
-ecs_vec_append := (a: ~ecs_allocator_t@, v: ~ecs_vec_t@,
-                   size: I32): ~Void@
+ecs_vec_append := (a: ~ecs_allocator_t@, v: ~ecs_vec_t@, size: I32): ~Void@

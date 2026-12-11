@@ -22,8 +22,8 @@ onFallibleEvent := (
         desc: raw.ecs_observer_desc_t@,
         action: callback.Action
 ): raw.ecs_entity_t throws
-        callback.CallbackFailed,
         callback.CallbackPanic!,
+        callback.CallbackFailed,
         calls.OperationFailed,
         operations.InvalidArgument,
         operations.InvalidEntity,

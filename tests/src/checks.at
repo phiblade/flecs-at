@@ -36,7 +36,8 @@ install := (world: ~$flecs.World@, name: CChar@, reverse: Bool): $flecs.Entity t
 struct CheckFailure: message: CChar@
 
 expect := (ok: Bool, message: CChar@): Bool throws CheckFailure =>
-    if not ok: throw CheckFailure{message}
+    if not ok:
+        throw CheckFailure{message}
     true
 
 # An unexpected success must fail a test that expects a particular exception.
@@ -61,7 +62,8 @@ scopedEntity := (world: ~$flecs.World@, scope: $flecs.Entity): Bool throws
     CheckFailure, $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidOperation,
     $flecs.OutOfMemory, $flecs.RegistrationNameInUse =>
     child := $flecs.named(world, "Child")?
-    expect(child == $flecs.lookupChild(world, scope, "Child"), "resolve names inside the current scope")?
+    expect(child == $flecs.lookupChild(world, scope, "Child"),
+           "resolve names inside the current scope")?
 
 checkQuery := (world: ~$flecs.World@): Bool throws
     CheckFailure, $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidOperation,
@@ -117,7 +119,9 @@ exercise := (first: ~$flecs.World@, second: ~$flecs.World@): Bool throws
     expect($flecs.register(first, counter)? == a, "reuse the Counter ID")?
     sizeMismatch := rejects(first, wrong) ?:
         $flecs.ComponentSizeMismatch: (e: $flecs.ComponentSizeMismatch) =>
-            e.registered == sizeof(Number) and e.requested == 1 and $string.strcmp(e.name.bytes, "Counter") == 0
+            e.registered == sizeof(
+                Number
+            ) and e.requested == 1 and $string.strcmp(e.name.bytes, "Counter") == 0
     expect(sizeMismatch, "report both component sizes and the name")?
     alignmentMismatch := rejects(first, {"Counter", sizeof(Number), 1}) ?:
         $flecs.ComponentAlignmentMismatch: (e: $flecs.ComponentAlignmentMismatch) =>

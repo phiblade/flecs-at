@@ -3,7 +3,7 @@ struct BodyError: entity: $flecs.Entity
 struct BrokenBody: entity: $flecs.Entity
 struct Fixture: calls: ~Int; recovered: ~Int; inner: ~$flecs.Entity
 
-build := (e: $flecs.Entity, mode: Int): Void throws BodyError, BrokenBody! =>
+build := (e: $flecs.Entity, mode: Int): Void throws BrokenBody!, BodyError =>
     if mode == 1:
         throw BodyError{e}
     if mode == 2:
