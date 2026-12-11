@@ -1,6 +1,5 @@
-import @flecs
-import @flecs: World, Entity
-import @string
+alias World = $flecs.World
+alias Entity = $flecs.Entity
 
 struct Marker: value: I64
 struct Failed: message: CChar@
@@ -9,75 +8,75 @@ expect := (ok: Bool, message: CChar@): Bool throws Failed =>
     unless ok: throw Failed{message}
     true
 
-inspect := (world: ~World@, owner: Entity, query: ~flecs.Query@): Bool throws
-    Failed, flecs.InvalidArgument, flecs.InvalidOperation =>
-    cursor: ~flecs.QueryCursor := flecs.cursor(world, query)?
-    readFirst(&cursor, owner) ?: *: flecs.closeCursor(&cursor)
+inspect := (world: ~World@, owner: Entity, query: ~$flecs.Query@): Bool throws
+    Failed, $flecs.InvalidArgument, $flecs.InvalidOperation =>
+    cursor: ~$flecs.QueryCursor := $flecs.cursor(world, query)?
+    readFirst(&cursor, owner) ?: *: $flecs.closeCursor(&cursor)
 
-readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool throws
-    Failed, flecs.InvalidArgument, flecs.InvalidOperation =>
-    expect(flecs.advance(cursor), "expected one Marker row")?
+readFirst := (cursor: ~$flecs.QueryCursor@, owner: Entity): Bool throws
+    Failed, $flecs.InvalidArgument, $flecs.InvalidOperation =>
+    expect($flecs.advance(cursor), "expected one Marker row")?
     it := &@cursor.iterator
-    field := Marker@(flecs.requireColumn(it, Marker, 0)?)
+    field := Marker@($flecs.requireColumn(it, Marker, 0)?)
     expect(@field.value == 17 and @it.entities[0] == owner, "wrong query field")?
-    denied := flecs.mutableField(it, Marker, 0) ?:
-        flecs.InvalidOperation: 0
+    denied := $flecs.mutableField(it, Marker, 0) ?:
+        $flecs.InvalidOperation: 0
     expect(denied == 0, "read-only query yielded a writable field")?
     # Leave the current batch active to exercise early cleanup.
     true
 
 checkWorld := (world: ~World@): Bool throws
-    Failed, flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch,
-    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
-    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
-    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
-    flecs.OutOfMemory, flecs.QueryCreationFailed, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    owner := flecs.named(world, "Owner")?
-    target := flecs.entity(world)?
-    marker := flecs.register(world, flecs.component(Marker))?
+    Failed, $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch,
+    $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidComponentLayout,
+    $flecs.InvalidEntity, $flecs.InvalidOperation, $flecs.InvalidRegistrationContext,
+    $flecs.InvalidRegistrationName, $flecs.InvalidRegistrationParameter, $flecs.OperationFailed,
+    $flecs.OutOfMemory, $flecs.QueryCreationFailed, $flecs.RegistrationFailed,
+    $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    owner := $flecs.named(world, "Owner")?
+    target := $flecs.entity(world)?
+    marker := $flecs.register(world, $flecs.component(Marker))?
     value: Marker := {17}
-    key := flecs.pair(marker, target)
-    expect(flecs.lookup(world, "Absent") == 0 and flecs.getId(world, owner, key)? == 0, "ordinary absence")?
-    flecs.setId(world, owner, key, Marker, &value)!
-    expect(flecs.has(world, owner, key) and flecs.target(world, owner, marker, 0) == target, "pair lookup")?
-    got := Marker@(flecs.getId(world, owner, key)?)
+    key := $flecs.pair(marker, target)
+    expect($flecs.lookup(world, "Absent") == 0 and $flecs.getId(world, owner, key)? == 0, "ordinary absence")?
+    $flecs.setId(world, owner, key, Marker, &value)!
+    expect($flecs.has(world, owner, key) and $flecs.target(world, owner, marker, 0) == target, "pair lookup")?
+    got := Marker@($flecs.getId(world, owner, key)?)
     expect(@got.value == 17, "pair value")?
-    mismatch := flecs.setId(world, owner, key, U8, &value) !:
-        flecs.InvalidArgument: 0
+    mismatch := $flecs.setId(world, owner, key, U8, &value) !:
+        $flecs.InvalidArgument: 0
     expect(mismatch == 0 and @got.value == 17, "rejected write changed stored value")?
-    flecs.remove(world, owner, key)!
-    expect(flecs.target(world, owner, marker, 0) == 0, "missing target")?
-    flecs.setId(world, owner, marker, Marker, &value)!
-    q := flecs.query(world, "[in] Marker")?
-    inspect(world, owner, q) ?: *: flecs.closeQuery(q)
-    named := flecs.entityPath(world, 0, owner, ".", 0)?
-    ok := string.strcmp(named, "Owner") == 0
-    flecs.freeString(named)
+    $flecs.remove(world, owner, key)!
+    expect($flecs.target(world, owner, marker, 0) == 0, "missing target")?
+    $flecs.setId(world, owner, marker, Marker, &value)!
+    q := $flecs.query(world, "[in] Marker")?
+    inspect(world, owner, q) ?: *: $flecs.closeQuery(q)
+    named := $flecs.entityPath(world, 0, owner, ".", 0)?
+    ok := $string.strcmp(named, "Owner") == 0
+    $flecs.freeString(named)
     expect(ok, "allocated path")?
-    expect(flecs.bulkEntitiesWithId(world, marker, 0)? == 0, "empty bulk creation")?
-    bad := flecs.bulkEntitiesWithId(world, marker, -1) ?:
-        flecs.InvalidArgument: 0
+    expect($flecs.bulkEntitiesWithId(world, marker, 0)? == 0, "empty bulk creation")?
+    bad := $flecs.bulkEntitiesWithId(world, marker, -1) ?:
+        $flecs.InvalidArgument: 0
     expect(bad == 0, "negative bulk count")?
-    desc: flecs.QueryDesc := {expr = "[in] Marker"}
-    query := flecs.queryFromDesc(world, &desc)?
-    exhausted: ~flecs.QueryCursor := flecs.cursor(world, query)?
-    expect(flecs.advance(&exhausted), "first batch")?
-    expect(not flecs.advance(&exhausted) and not flecs.advance(&exhausted), "exhaustion is stable")?
-    flecs.closeCursor(&exhausted)
-    count := flecs.queryCount(query)
-    flecs.closeQuery(query)
+    desc: $flecs.QueryDesc := {expr = "[in] Marker"}
+    query := $flecs.queryFromDesc(world, &desc)?
+    exhausted: ~$flecs.QueryCursor := $flecs.cursor(world, query)?
+    expect($flecs.advance(&exhausted), "first batch")?
+    expect(not $flecs.advance(&exhausted) and not $flecs.advance(&exhausted), "exhaustion is stable")?
+    $flecs.closeCursor(&exhausted)
+    count := $flecs.queryCount(query)
+    $flecs.closeQuery(query)
     expect(count.entities == 1, "descriptor query")?
-    flecs.quit(world)
-    expect(flecs.shouldQuit(world), "normal quit request")?
+    $flecs.quit(world)
+    expect($flecs.shouldQuit(world), "normal quit request")?
 
 check := (): Bool throws
-    Failed, flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch,
-    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
-    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
-    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
-    flecs.OutOfMemory, flecs.QueryCreationFailed, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed,
-    flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    world := flecs.world()?
-    checkWorld(world) !: *: flecs.close(world)!
+    Failed, $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch,
+    $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidComponentLayout,
+    $flecs.InvalidEntity, $flecs.InvalidOperation, $flecs.InvalidRegistrationContext,
+    $flecs.InvalidRegistrationName, $flecs.InvalidRegistrationParameter, $flecs.OperationFailed,
+    $flecs.OutOfMemory, $flecs.QueryCreationFailed, $flecs.RegistrationFailed,
+    $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory, $flecs.WorldCloseFailed,
+    $flecs.WorldCreationFailed, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    world := $flecs.world()?
+    checkWorld(world) !: *: $flecs.close(world)!

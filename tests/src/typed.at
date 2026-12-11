@@ -1,58 +1,55 @@
-import @flecs
-import @string
-
 struct Health: points: ~Int
 struct Armor: points: Int
 struct Ammo: points: Int
 
-tick := (row: flecs.Row@): Void =>
-    health := flecs.writeAs(row, Health)
-    armor := flecs.readAs(row, Armor)
-    if health and armor and not flecs.writeAs(
+tick := (row: $flecs.Row@): Void =>
+    health := $flecs.writeAs(row, Health)
+    armor := $flecs.readAs(row, Armor)
+    if health and armor and not $flecs.writeAs(
         row, Armor
-    ) and not flecs.readAs(row, Ammo):
+    ) and not $flecs.readAs(row, Ammo):
         @health.points += @armor.points
 
-exercise := (world: ~flecs.World@): Bool throws
-    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
-    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
-    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
-    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
-    flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    health := flecs.component(Health)
-    armor := flecs.component(Armor)
-    flecs.register(world, health)?
-    flecs.register(world, armor)?
-    actor := flecs.entity(world)?
-    flecs.setAll(world, actor, {Health{7}, Armor{3}})!
-    unregistered := flecs.findComponent(world, actor, Ammo)?
-    flecs.register(world, flecs.component(Ammo))?
-    absent := flecs.findComponent(world, actor, Ammo)?
+exercise := (world: ~$flecs.World@): Bool throws
+    $flecs.ComponentAlignmentMismatch, $flecs.ComponentNotRegistered, $flecs.ComponentSizeMismatch,
+    $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidComponentLayout,
+    $flecs.InvalidEntity, $flecs.InvalidOperation, $flecs.InvalidRegistrationContext,
+    $flecs.InvalidRegistrationName, $flecs.InvalidRegistrationParameter, $flecs.InvalidSystemTerms,
+    $flecs.MissingComponent, $flecs.OutOfMemory, $flecs.RegistrationFailed,
+    $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    health := $flecs.component(Health)
+    armor := $flecs.component(Armor)
+    $flecs.register(world, health)?
+    $flecs.register(world, armor)?
+    actor := $flecs.entity(world)?
+    $flecs.setAll(world, actor, {Health{7}, Armor{3}})!
+    unregistered := $flecs.findComponent(world, actor, Ammo)?
+    $flecs.register(world, $flecs.component(Ammo))?
+    absent := $flecs.findComponent(world, actor, Ammo)?
     missing := absentRequired(world, actor) ?:
-        flecs.MissingComponent: (e: flecs.MissingComponent) =>
-            e.entity if string.strcmp(e.name.bytes, "Ammo") == 0 else flecs.Entity(0)
-    terms := [flecs.input(armor), flecs.inOut(health)]
-    flecs.onEach(world, "AddArmor", terms, 2, tick)?
-    flecs.progress(world, 0.1)!
-    changed := flecs.requireComponent(world, actor, Health)?
-    unchanged := flecs.findComponent(world, actor, Armor)?
+        $flecs.MissingComponent: (e: $flecs.MissingComponent) =>
+            e.entity if $string.strcmp(e.name.bytes, "Ammo") == 0 else $flecs.Entity(0)
+    terms := [$flecs.input(armor), $flecs.inOut(health)]
+    $flecs.onEach(world, "AddArmor", terms, 2, tick)?
+    $flecs.progress(world, 0.1)!
+    changed := $flecs.requireComponent(world, actor, Health)?
+    unchanged := $flecs.findComponent(world, actor, Armor)?
     not unregistered and not absent and missing == actor and @changed.points == 10 and @unchanged.points == 3
 
-absentRequired := (world: flecs.World@, actor: flecs.Entity): flecs.Entity throws
-    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidArgument,
-    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidRegistrationName,
-    flecs.MissingComponent, flecs.RegistrationNameInUse =>
-    flecs.requireComponent(world, actor, Ammo)?
-    flecs.Entity(0)
+absentRequired := (world: $flecs.World@, actor: $flecs.Entity): $flecs.Entity throws
+    $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.InvalidArgument,
+    $flecs.InvalidComponentLayout, $flecs.InvalidEntity, $flecs.InvalidRegistrationName,
+    $flecs.MissingComponent, $flecs.RegistrationNameInUse =>
+    $flecs.requireComponent(world, actor, Ammo)?
+    $flecs.Entity(0)
 
 check := (): Bool throws
-    flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
-    flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
-    flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
-    flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms,
-    flecs.MissingComponent, flecs.OutOfMemory, flecs.RegistrationFailed,
-    flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed,
-    flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    world := flecs.world()?
-    exercise(world) !: *: flecs.close(world)!
+    $flecs.ComponentAlignmentMismatch, $flecs.ComponentNotRegistered, $flecs.ComponentSizeMismatch,
+    $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidComponentLayout,
+    $flecs.InvalidEntity, $flecs.InvalidOperation, $flecs.InvalidRegistrationContext,
+    $flecs.InvalidRegistrationName, $flecs.InvalidRegistrationParameter, $flecs.InvalidSystemTerms,
+    $flecs.MissingComponent, $flecs.OutOfMemory, $flecs.RegistrationFailed,
+    $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory, $flecs.WorldCloseFailed,
+    $flecs.WorldCreationFailed, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    world := $flecs.world()?
+    exercise(world) !: *: $flecs.close(world)!

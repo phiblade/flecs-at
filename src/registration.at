@@ -1,12 +1,9 @@
-import raw
-import @string
-
 # Exceptions can outlive the world and the caller's name buffer.
 struct RegistrationName: bytes: ~CChar[64]
 
 snapshot := (name: CChar@): RegistrationName =>
     saved: ~RegistrationName := {}
-    if name != 0: string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
+    if name != 0: $string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
     saved
 
 struct InvalidRegistrationName: name: RegistrationName

@@ -1,3 +1,2 @@
 header "flecs_at/observer.h"
-import raw
 flecs_at_observer_event := (desc: ~raw.ecs_observer_desc_t@, event: raw.ecs_entity_t): Void

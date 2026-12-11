@@ -1,5 +1,3 @@
-import @flecs
-
 struct Position:
     x: ~CFloat
     y: ~CFloat
@@ -7,11 +5,11 @@ struct Velocity:
     x: CFloat
     y: CFloat
 
-position := flecs.component(Position)
-velocity := flecs.component(Velocity)
+position := $flecs.component(Position)
+velocity := $flecs.component(Velocity)
 
-move := (row: flecs.Row@): Void =>
-    p := flecs.writeAs(row, Position)
-    v := flecs.readAs(row, Velocity)
+move := (row: $flecs.Row@): Void =>
+    p := $flecs.writeAs(row, Position)
+    v := $flecs.readAs(row, Velocity)
     @p.x += @v.x * @row.dt
     @p.y += @v.y * @row.dt

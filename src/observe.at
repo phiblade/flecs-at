@@ -1,9 +1,3 @@
-import callback
-import raw
-import operations
-import calls
-import observerNative
-
 # Register a descriptor for one Flecs event. Keeps query, callback and context intact.
 onEvent := (
         world: ~raw.ecs_world_t@,

@@ -1,8 +1,3 @@
-import dispatch
-import callback
-import raw
-import registration as err
-
 alias World = raw.ecs_world_t
 alias Entity = raw.ecs_entity_t
 alias Query = raw.ecs_query_t
@@ -12,12 +7,12 @@ struct InvalidOperation: operation: CChar@
 struct OutOfMemory: operation: CChar@
 struct WorldCreationFailed: code: CInt
 struct WorldCloseFailed: status: CInt; code: CInt
-struct EntityCreationFailed: name: err.RegistrationName; code: CInt
+struct EntityCreationFailed: name: registration.RegistrationName; code: CInt
 struct QueryCreationFailed: code: CInt
-struct MissingQueryVariable: name: err.RegistrationName
+struct MissingQueryVariable: name: registration.RegistrationName
 struct InvalidEntity: entity: Entity
-struct MissingComponent: entity: Entity; name: err.RegistrationName
-struct ComponentNotRegistered: name: err.RegistrationName
+struct MissingComponent: entity: Entity; name: registration.RegistrationName
+struct ComponentNotRegistered: name: registration.RegistrationName
 
 # Preserve unrecognized codes, including zero when Flecs logged no code.
 failureCode := (operation: CChar@, code: CInt): CInt throws
@@ -68,15 +63,15 @@ entity := (world: ~World@): Entity throws
 # ecs_entity_init finds or creates a name in the current Flecs scope.
 named := (world: ~World@, name: CChar@): Entity throws
     EntityCreationFailed, InvalidArgument, InvalidOperation, OutOfMemory,
-    err.RegistrationNameInUse =>
+    registration.RegistrationNameInUse =>
     if name == 0 or name[0] == 0: throw InvalidArgument{"ecs_entity_init"}
     desc: raw.ecs_entity_desc_t := {name = name}
     capture := beginCreation(world, "ecs_entity_init")?
     id := raw.ecs_entity_init(world, &desc)
     if id == 0:
         code := lastCode(capture)
-        if code == raw.ECS_NAME_IN_USE or code == raw.ECS_ALREADY_DEFINED: throw err.RegistrationNameInUse{err.snapshot(name), code}
-        throw EntityCreationFailed{err.snapshot(name), failureCode("ecs_entity_init", code)?}
+        if code == raw.ECS_NAME_IN_USE or code == raw.ECS_ALREADY_DEFINED: throw registration.RegistrationNameInUse{registration.snapshot(name), code}
+        throw EntityCreationFailed{registration.snapshot(name), failureCode("ecs_entity_init", code)?}
     id
 
 query := (world: ~World@, expr: CChar@): ~Query@ throws
@@ -91,7 +86,7 @@ query := (world: ~World@, expr: CChar@): ~Query@ throws
 requireVar := (query: Query@, name: CChar@): I32 throws InvalidArgument, MissingQueryVariable =>
     if query == 0 or name == 0 or name[0] == 0: throw InvalidArgument{"ecs_query_find_var"}
     index := raw.ecs_query_find_var(query, name)
-    if index < 0: throw MissingQueryVariable{err.snapshot(name)}
+    if index < 0: throw MissingQueryVariable{registration.snapshot(name)}
     index
 
 # Borrow a Flecs world created by another native library.

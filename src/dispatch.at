@@ -1,6 +1,5 @@
-import callback
-import raw
-import callback: CallbackFailed, CallbackPanic
+alias CallbackFailed = callback.CallbackFailed
+alias CallbackPanic = callback.CallbackPanic
 
 add_id := (
         world: ~raw.ecs_world_t@,

@@ -1,5 +1,4 @@
 header "flecs_at/callback.h"
-import raw
 
 struct CallbackFailed: operation: CChar@
 struct CallbackPanic: operation: CChar@

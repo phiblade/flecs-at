@@ -1,153 +1,149 @@
-import environment
-import @flecs
-import @flecs.raw as raw
-
 struct Body: mode: Int
-struct BodyError: entity: flecs.Entity
-struct BrokenBody: entity: flecs.Entity
-struct Fixture: calls: ~Int; recovered: ~Int; inner: ~flecs.Entity
+struct BodyError: entity: $flecs.Entity
+struct BrokenBody: entity: $flecs.Entity
+struct Fixture: calls: ~Int; recovered: ~Int; inner: ~$flecs.Entity
 
-build := (e: flecs.Entity, mode: Int): Void throws BodyError, BrokenBody! =>
+build := (e: $flecs.Entity, mode: Int): Void throws BodyError, BrokenBody! =>
     if mode == 1:
         throw BodyError{e}
     if mode == 2:
         panic BrokenBody{e}
 
-action := (it: ~flecs.Iterator@): Void throws flecs.CallbackFailed, flecs.CallbackPanic! =>
+action := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackFailed, $flecs.CallbackPanic! =>
     state := ~Fixture@(@it.ctx)
     @state.calls += 1
-    body := Body@(raw.ecs_field_w_size(it, CSize(sizeof(Body)), 0))
+    body := Body@($flecs.raw.ecs_field_w_size(it, CSize(sizeof(Body)), 0))
     if @body.mode == 4:
-        message: ~flecs.EventDesc := {event = @state.inner, entity = @it.entities[0]}
-        flecs.emit(@it.world, &message) !:
-            flecs.CallbackFailed: @state.recovered += 1
+        message: ~$flecs.EventDesc := {event = @state.inner, entity = @it.entities[0]}
+        $flecs.emit(@it.world, &message) !:
+            $flecs.CallbackFailed: @state.recovered += 1
         return
     if @body.mode == 3:
         build(@it.entities[0], 1) !:
             BodyError: @state.recovered += 1
-            BrokenBody: flecs.CallbackPanic({"build body"})
+            BrokenBody: $flecs.CallbackPanic({"build body"})
     else:
         build(@it.entities[0], @body.mode) !:
-            BodyError: flecs.CallbackFailed({"build body"})
-            BrokenBody: flecs.CallbackPanic({"build body"})
+            BodyError: $flecs.CallbackFailed({"build body"})
+            BrokenBody: $flecs.CallbackPanic({"build body"})
 
-create := (world: ~flecs.World@, state: ~Fixture@): flecs.Entity throws
-        flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
-        flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
-        flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
-        flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
-        flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
-        flecs.CallbackFailed, flecs.CallbackPanic! =>
-    inner := (it: ~flecs.Iterator@): Void throws flecs.CallbackFailed, flecs.CallbackPanic! =>
+create := (world: ~$flecs.World@, state: ~Fixture@): $flecs.Entity throws
+        $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
+        $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidEntity,
+        $flecs.InvalidOperation, $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
+        $flecs.InvalidRegistrationParameter, $flecs.OperationFailed, $flecs.OutOfMemory,
+        $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory,
+        $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    inner := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackFailed, $flecs.CallbackPanic! =>
         build(@it.entities[0], 1) !:
-            BodyError: flecs.CallbackFailed({"inner event"})
-            BrokenBody: flecs.CallbackPanic({"inner event"})
-    @state.inner = flecs.named(world, "InnerEvent")?
-    innerDesc: flecs.ObserverDesc := {query = {expr = "_"}}
-    flecs.onFallibleEvent(world, @state.inner, &innerDesc, inner)!
-    flecs.register(world, flecs.component(Body))?
-    desc: ~flecs.ObserverDesc := {query = {expr = "Body"}, ctx = state}
-    flecs.onFallibleEvent(world, flecs.OnSet, &desc, action)!
-    flecs.entity(world)?
+            BodyError: $flecs.CallbackFailed({"inner event"})
+            BrokenBody: $flecs.CallbackPanic({"inner event"})
+    @state.inner = $flecs.named(world, "InnerEvent")?
+    innerDesc: $flecs.ObserverDesc := {query = {expr = "_"}}
+    $flecs.onFallibleEvent(world, @state.inner, &innerDesc, inner)!
+    $flecs.register(world, $flecs.component(Body))?
+    desc: ~$flecs.ObserverDesc := {query = {expr = "Body"}, ctx = state}
+    $flecs.onFallibleEvent(world, $flecs.OnSet, &desc, action)!
+    $flecs.entity(world)?
 
-setBody := (world: ~flecs.World@, e: flecs.Entity, mode: Int): Int throws
-        flecs.ComponentAlignmentMismatch,
-        flecs.ComponentNotRegistered,
-        flecs.ComponentSizeMismatch,
-        flecs.InvalidComponentLayout,
-        flecs.InvalidRegistrationName,
-        flecs.RegistrationNameInUse,
-        flecs.InvalidArgument,
-        flecs.InvalidEntity,
-        flecs.InvalidOperation =>
+setBody := (world: ~$flecs.World@, e: $flecs.Entity, mode: Int): Int throws
+        $flecs.ComponentAlignmentMismatch,
+        $flecs.ComponentNotRegistered,
+        $flecs.ComponentSizeMismatch,
+        $flecs.InvalidComponentLayout,
+        $flecs.InvalidRegistrationName,
+        $flecs.RegistrationNameInUse,
+        $flecs.InvalidArgument,
+        $flecs.InvalidEntity,
+        $flecs.InvalidOperation =>
     body: Body := {mode}
-    flecs.set(world, e, flecs.component(Body), &body) !:
-        flecs.CallbackFailed: return 1
-        flecs.CallbackPanic: return 2
+    $flecs.set(world, e, $flecs.component(Body), &body) !:
+        $flecs.CallbackFailed: return 1
+        $flecs.CallbackPanic: return 2
     0
 
-count := (it: ~flecs.Iterator@): Void throws flecs.CallbackFailed, flecs.CallbackPanic! =>
+count := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackFailed, $flecs.CallbackPanic! =>
     n := ~Int@(@it.ctx)
     @n += 1
 
-exercise := (world: ~flecs.World@, state: ~Fixture@): Bool throws
-        flecs.ComponentAlignmentMismatch, flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch,
-        flecs.EntityCreationFailed, flecs.InvalidArgument, flecs.InvalidComponentLayout,
-        flecs.InvalidEntity, flecs.InvalidOperation, flecs.InvalidRegistrationContext,
-        flecs.InvalidRegistrationName, flecs.InvalidRegistrationParameter, flecs.OperationFailed,
-        flecs.OutOfMemory, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
-        flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic!,
-        flecs.WorldCreationFailed, flecs.WorldCloseFailed =>
+exercise := (world: ~$flecs.World@, state: ~Fixture@): Bool throws
+        $flecs.ComponentAlignmentMismatch, $flecs.ComponentNotRegistered, $flecs.ComponentSizeMismatch,
+        $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidComponentLayout,
+        $flecs.InvalidEntity, $flecs.InvalidOperation, $flecs.InvalidRegistrationContext,
+        $flecs.InvalidRegistrationName, $flecs.InvalidRegistrationParameter, $flecs.OperationFailed,
+        $flecs.OutOfMemory, $flecs.RegistrationFailed, $flecs.RegistrationNameInUse,
+        $flecs.RegistrationOutOfMemory, $flecs.CallbackFailed, $flecs.CallbackPanic!,
+        $flecs.WorldCreationFailed, $flecs.WorldCloseFailed =>
     entity := create(world, state)!
     if mode := environment.getenv("FLECS_AT_TEST_UNCAUGHT"):
         bad: Body := {Int(2) if mode[0] == b"2" else Int(1)}
-        flecs.set(world, entity, flecs.component(Body), &bad)!
+        $flecs.set(world, entity, $flecs.component(Body), &bad)!
     if setBody(world, entity, 1)? != 1 or setBody(world, entity, 2)? != 2:
         return false
     if setBody(world, entity, 3)? != 0 or @state.recovered != 1:
         return false
-    stage := flecs.getStage(world, 0)?
-    flecs.beginReadonly(world, false)
+    stage := $flecs.getStage(world, 0)?
+    $flecs.beginReadonly(world, false)
     queued := setBody(stage, entity, 1)?
     before := @state.calls
     delivery: ~Int := 0
-    flecs.endReadonly(world) !:
-        flecs.CallbackFailed: delivery = 1
-        flecs.CallbackPanic: delivery = 2
-    current := Body@(flecs.get(world, entity, flecs.component(Body))?)
+    $flecs.endReadonly(world) !:
+        $flecs.CallbackFailed: delivery = 1
+        $flecs.CallbackPanic: delivery = 2
+    current := Body@($flecs.get(world, entity, $flecs.component(Body))?)
     unless queued == 0 and before == 3 and @state.calls == 4 and delivery == 1 and @current.mode == 1:
         return false
     if setBody(world, entity, 4)? != 0 or @state.recovered != 2:
         return false
     # A raw write leaves its failure on this world. A successful write cannot consume it.
-    id := flecs.lookupChild(world, 0, "Body")
+    id := $flecs.lookupChild(world, 0, "Body")
     bad: Body := {2}
-    raw.ecs_set_id(world, entity, id, CSize(sizeof(Body)), &bad)
+    $flecs.raw.ecs_set_id(world, entity, id, CSize(sizeof(Body)), &bad)
     if setBody(world, entity, 0)? != 0:
         return false
-    other := flecs.world()?
-    flecs.takeCallbackFailure(other) !: *: flecs.close(other)!
+    other := $flecs.world()?
+    $flecs.takeCallbackFailure(other) !: *: $flecs.close(other)!
     pending: ~Bool := false
-    flecs.takeCallbackFailure(world) !: flecs.CallbackPanic: pending = true
-    flecs.takeCallbackFailure(world)!
+    $flecs.takeCallbackFailure(world) !: $flecs.CallbackPanic: pending = true
+    $flecs.takeCallbackFailure(world)!
     unless pending:
         return false
 
-    tick := (it: ~flecs.Iterator@): Void =>
-        id := flecs.lookupChild(@it.world, 0, "Body")
+    tick := (it: ~$flecs.Iterator@): Void =>
+        id := $flecs.lookupChild(@it.world, 0, "Body")
         bad: Body := {1}
         for i from 0 to @it.count:
-            raw.ecs_set_id(@it.world, @it.entities[i], id, CSize(sizeof(Body)), &bad)
-    system: flecs.SystemDesc := {phase = flecs.OnUpdate, query = {expr = "Body"}, callback = tick}
-    failing := flecs.systemFromDesc(world, &system)?
+            $flecs.raw.ecs_set_id(@it.world, @it.entities[i], id, CSize(sizeof(Body)), &bad)
+    system: $flecs.SystemDesc := {phase = $flecs.OnUpdate, query = {expr = "Body"}, callback = tick}
+    failing := $flecs.systemFromDesc(world, &system)?
     updates: ~Int := 0
     cleanups: ~Int := 0
-    update: flecs.SystemDesc := {
-        phase = flecs.PostUpdate, ctx = &updates,
-        callback = (it: ~flecs.Iterator@): Void => flecs.deliverSystem(it, count)
+    update: $flecs.SystemDesc := {
+        phase = $flecs.PostUpdate, ctx = &updates,
+        callback = (it: ~$flecs.Iterator@): Void => $flecs.deliverSystem(it, count)
     }
-    cleanup: flecs.SystemDesc := {
-        phase = flecs.OnStore, ctx = &cleanups,
-        callback = (it: ~flecs.Iterator@): Void => flecs.deliverCallback(it, count)
+    cleanup: $flecs.SystemDesc := {
+        phase = $flecs.OnStore, ctx = &cleanups,
+        callback = (it: ~$flecs.Iterator@): Void => $flecs.deliverCallback(it, count)
     }
-    flecs.systemFromDesc(world, &update)?
-    flecs.systemFromDesc(world, &cleanup)?
+    $flecs.systemFromDesc(world, &update)?
+    $flecs.systemFromDesc(world, &cleanup)?
     failed: ~Bool := false
-    flecs.progress(world, 0.01) !: flecs.CallbackFailed: failed = true
+    $flecs.progress(world, 0.01) !: $flecs.CallbackFailed: failed = true
     unless failed and updates == 0 and cleanups == 1:
         return false
-    flecs.delete(world, failing)!
-    flecs.progress(world, 0.01)!
+    $flecs.delete(world, failing)!
+    $flecs.progress(world, 0.01)!
     updates == 1 and cleanups == 2
 
 check := (): Bool throws
-        flecs.CallbackFailed, flecs.CallbackPanic!, flecs.ComponentAlignmentMismatch,
-        flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
-        flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
-        flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
-        flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
-        flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
-        flecs.WorldCloseFailed, flecs.WorldCreationFailed =>
+        $flecs.CallbackFailed, $flecs.CallbackPanic!, $flecs.ComponentAlignmentMismatch,
+        $flecs.ComponentNotRegistered, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
+        $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidEntity,
+        $flecs.InvalidOperation, $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
+        $flecs.InvalidRegistrationParameter, $flecs.OperationFailed, $flecs.OutOfMemory,
+        $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory,
+        $flecs.WorldCloseFailed, $flecs.WorldCreationFailed =>
     state: ~Fixture := {}
-    world := flecs.world()?
-    exercise(world, &state) !: *: flecs.close(world)!
+    world := $flecs.world()?
+    exercise(world, &state) !: *: $flecs.close(world)!

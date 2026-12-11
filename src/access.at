@@ -1,10 +1,4 @@
-import dispatch
-import callback
-import calls
-import raw
-import flags
-import operations as ops
-import calls: OperationFailed
+alias OperationFailed = calls.OperationFailed
 
 alias World = raw.ecs_world_t
 alias Entity = raw.ecs_entity_t
@@ -12,40 +6,40 @@ alias Id = raw.ecs_id_t
 alias Iterator = raw.ecs_iter_t
 
 checkEntity := (world: World@, entity: Entity, id: Id, operation: CChar@): Bool throws
-    ops.InvalidArgument, ops.InvalidEntity =>
-    if world == 0 or id == 0: throw ops.InvalidArgument{operation}
-    if entity == 0 or not raw.ecs_is_alive(world, entity): throw ops.InvalidEntity{entity}
+    operations.InvalidArgument, operations.InvalidEntity =>
+    if world == 0 or id == 0: throw operations.InvalidArgument{operation}
+    if entity == 0 or not raw.ecs_is_alive(world, entity): throw operations.InvalidEntity{entity}
     true
 
 add := (world: ~World@, entity: Entity, id: Id): Entity throws
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
+    operations.InvalidArgument, operations.InvalidEntity, operations.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     checkEntity(world, entity, id, "ecs_add_id")?
-    unless raw.ecs_id_is_valid(world, id): throw ops.InvalidArgument{"ecs_add_id"}
+    unless raw.ecs_id_is_valid(world, id): throw operations.InvalidArgument{"ecs_add_id"}
     writable(world)?
     dispatch.add_id(world, entity, id)!
     entity
 
 remove := (world: ~World@, entity: Entity, id: Id): Entity throws
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
+    operations.InvalidArgument, operations.InvalidEntity, operations.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     checkEntity(world, entity, id, "ecs_remove_id")?
     writable(world)?
     dispatch.remove_id(world, entity, id)!
     entity
 
 getId := (world: World@, entity: Entity, id: Id): Void@ throws
-    ops.InvalidArgument, ops.InvalidEntity =>
+    operations.InvalidArgument, operations.InvalidEntity =>
     checkEntity(world, entity, id, "ecs_get_id")?
-    if raw.ecs_id_is_wildcard(id) or not raw.ecs_id_is_valid(world, id): throw ops.InvalidArgument{"ecs_get_id"}
-    if raw.ecs_get_type_info(world, id) == 0: throw ops.InvalidArgument{"getId requires data; use has for a tag"}
+    if raw.ecs_id_is_wildcard(id) or not raw.ecs_id_is_valid(world, id): throw operations.InvalidArgument{"ecs_get_id"}
+    if raw.ecs_get_type_info(world, id) == 0: throw operations.InvalidArgument{"getId requires data; use has for a tag"}
     raw.ecs_get_id(world, entity, id)
 
-getStage := (world: World@, index: I32): ~World@ throws ops.InvalidArgument =>
-    if world == 0 or raw.ecs_is_stage(world) or index < 0 or index >= raw.ecs_get_stage_count(world): throw ops.InvalidArgument{"ecs_get_stage"}
+getStage := (world: World@, index: I32): ~World@ throws operations.InvalidArgument =>
+    if world == 0 or raw.ecs_is_stage(world) or index < 0 or index >= raw.ecs_get_stage_count(world): throw operations.InvalidArgument{"ecs_get_stage"}
     raw.ecs_get_stage(world, index)
 
 bulkEntitiesWithId := (world: ~World@, id: Id, count: I32): Entity@ throws
-    calls.OperationFailed, ops.InvalidArgument =>
-    if world == 0 or count < 0: throw ops.InvalidArgument{"ecs_bulk_new_w_id"}
+    calls.OperationFailed, operations.InvalidArgument =>
+    if world == 0 or count < 0: throw operations.InvalidArgument{"ecs_bulk_new_w_id"}
     if count == 0: 0
     else:
         result := raw.ecs_bulk_new_w_id(world, id, count)
@@ -53,14 +47,14 @@ bulkEntitiesWithId := (world: ~World@, id: Id, count: I32): Entity@ throws
         result
 
 bulkInit := (world: ~World@, desc: raw.ecs_bulk_desc_t@): Entity@ throws
-    calls.OperationFailed, ops.InvalidArgument, ops.InvalidOperation, ops.OutOfMemory =>
-    if world == 0 or desc == 0 or @desc.count < 0: throw ops.InvalidArgument{"ecs_bulk_init"}
+    calls.OperationFailed, operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory =>
+    if world == 0 or desc == 0 or @desc.count < 0: throw operations.InvalidArgument{"ecs_bulk_init"}
     if @desc.count == 0: 0
     else:
-        capture := ops.beginCreation(world, "ecs_bulk_init")?
-        if raw.ecs_is_stage(world): throw ops.InvalidOperation{"ecs_bulk_init"}
+        capture := operations.beginCreation(world, "ecs_bulk_init")?
+        if raw.ecs_is_stage(world): throw operations.InvalidOperation{"ecs_bulk_init"}
         result := raw.ecs_bulk_init(world, desc)
-        if result == 0: throw OperationFailed{"ecs_bulk_init", ops.failureCode("ecs_bulk_init", ops.lastCode(capture))?}
+        if result == 0: throw OperationFailed{"ecs_bulk_init", operations.failureCode("ecs_bulk_init", operations.lastCode(capture))?}
         result
 
 # Zero can designate root. Only attribute a fresh native diagnostic to the call.
@@ -71,48 +65,48 @@ capturePathError := (world: World@): Bool =>
         true
 
 pathResult := (id: Entity, operation: CChar@, capture: Bool): Entity throws
-    calls.OperationFailed, ops.InvalidArgument, ops.InvalidOperation, ops.OutOfMemory =>
+    calls.OperationFailed, operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory =>
     if id == 0 and capture:
         code := raw.ecs_log_last_error()
-        if code != 0: throw OperationFailed{operation, ops.failureCode(operation, code)?}
+        if code != 0: throw OperationFailed{operation, operations.failureCode(operation, code)?}
     id
 addPath := (world: ~World@, entity: Entity, parent: Entity, path: CChar@, sep: CChar@, prefix: CChar@): Entity throws
-    calls.OperationFailed, ops.InvalidArgument, ops.InvalidOperation, ops.OutOfMemory =>
-    if world == 0: throw ops.InvalidArgument{"ecs_add_path_w_sep"}
+    calls.OperationFailed, operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory =>
+    if world == 0: throw operations.InvalidArgument{"ecs_add_path_w_sep"}
     capture := capturePathError(world)
     pathResult(raw.ecs_add_path_w_sep(world, entity, parent, path, sep, prefix), "ecs_add_path_w_sep", capture)?
 
 entityFromPath := (world: ~World@, parent: Entity, path: CChar@, sep: CChar@, prefix: CChar@): Entity throws
-    calls.OperationFailed, ops.InvalidArgument, ops.InvalidOperation, ops.OutOfMemory =>
-    if world == 0: throw ops.InvalidArgument{"ecs_new_from_path_w_sep"}
+    calls.OperationFailed, operations.InvalidArgument, operations.InvalidOperation, operations.OutOfMemory =>
+    if world == 0: throw operations.InvalidArgument{"ecs_new_from_path_w_sep"}
     capture := capturePathError(world)
     pathResult(raw.ecs_new_from_path_w_sep(world, parent, path, sep, prefix), "ecs_new_from_path_w_sep", capture)?
 
 # Validate the registered layout of the actual ID, including relationship pairs.
 checkStorage := (world: World@, entity: Entity, id: Id, size: I64, alignment: I64): Bool throws
-    ops.InvalidArgument, ops.InvalidEntity =>
-    if world == 0 or id == 0 or raw.ecs_id_is_wildcard(id): throw ops.InvalidArgument{"component storage"}
-    unless raw.ecs_id_is_valid(world, id): throw ops.InvalidArgument{"invalid component ID"}
-    if entity == 0 or not raw.ecs_is_alive(world, entity): throw ops.InvalidEntity{entity}
+    operations.InvalidArgument, operations.InvalidEntity =>
+    if world == 0 or id == 0 or raw.ecs_id_is_wildcard(id): throw operations.InvalidArgument{"component storage"}
+    unless raw.ecs_id_is_valid(world, id): throw operations.InvalidArgument{"invalid component ID"}
+    if entity == 0 or not raw.ecs_is_alive(world, entity): throw operations.InvalidEntity{entity}
     info := raw.ecs_get_type_info(world, id)
     if info == 0 or @info.size != size or @info.alignment != alignment:
-        throw ops.InvalidArgument{"component storage layout"}
+        throw operations.InvalidArgument{"component storage layout"}
     true
 
-writable := (world: World@): Bool throws ops.InvalidOperation =>
-    if raw.ecs_stage_is_readonly(world): throw ops.InvalidOperation{"component write on a read-only world"}
+writable := (world: World@): Bool throws operations.InvalidOperation =>
+    if raw.ecs_stage_is_readonly(world): throw operations.InvalidOperation{"component write on a read-only world"}
     true
 
 setId := (world: ~World@, entity: Entity, id: Id, T: Type, value: Void@): Entity throws
-    ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
+    operations.InvalidArgument, operations.InvalidEntity, operations.InvalidOperation, callback.CallbackFailed, callback.CallbackPanic! =>
     checkStorage(world, entity, id, sizeof(T), alignof(T))?
-    if value == 0: throw ops.InvalidArgument{"ecs_set_id"}
+    if value == 0: throw operations.InvalidArgument{"ecs_set_id"}
     writable(world)?
     dispatch.set_id(world, entity, id, CSize(sizeof(T)), value)!
     entity
 
 ensureId := (world: ~World@, entity: Entity, id: Id, T: Type): ~Void@ throws
-    calls.OperationFailed, ops.InvalidArgument, ops.InvalidEntity, ops.InvalidOperation =>
+    calls.OperationFailed, operations.InvalidArgument, operations.InvalidEntity, operations.InvalidOperation =>
     checkStorage(world, entity, id, sizeof(T), alignof(T))?
     writable(world)?
     result := raw.ecs_ensure_id(world, entity, id, CSize(sizeof(T)))
@@ -135,67 +129,67 @@ getSparseId := (world: World@, entity: Entity, id: Id, T: Type): ~Void@ =>
     checkStorage(world, entity, id, sizeof(T), alignof(T))?
     traits := raw.ecs_id_get_flags(world, id)
     if (traits & flags.EcsIdSparse) == 0 or (traits & flags.EcsIdOnInstantiateInherit) != 0:
-        throw ops.InvalidOperation{"getSparseId requires a sparse, non-inheriting ID"}
+        throw operations.InvalidOperation{"getSparseId requires a sparse, non-inheriting ID"}
     raw.ecs_get_sparse_id(world, entity, id, CSize(sizeof(T)))
 
 # Field pointers borrow the current result until the iterator advances.
 hasField := (it: Iterator@, index: I8, size: CSize, sparse: Bool): Bool throws
-    ops.InvalidArgument, ops.InvalidOperation =>
-    if it == 0 or index < 0 or index >= @it.field_count: throw ops.InvalidArgument{"iterator field index"}
-    if (@it.flags & flags.EcsIterIsValid) == 0: throw ops.InvalidOperation{"iterator has no current result"}
+    operations.InvalidArgument, operations.InvalidOperation =>
+    if it == 0 or index < 0 or index >= @it.field_count: throw operations.InvalidArgument{"iterator field index"}
+    if (@it.flags & flags.EcsIterIsValid) == 0: throw operations.InvalidOperation{"iterator has no current result"}
     unless raw.ecs_field_is_set(it, index): false
     else:
-        if raw.ecs_field_size(it, index) != size: throw ops.InvalidArgument{"iterator field size"}
+        if raw.ecs_field_size(it, index) != size: throw operations.InvalidArgument{"iterator field size"}
         rowField := (@it.row_fields & (U32(1) << index)) != 0
-        if rowField != sparse: throw ops.InvalidOperation{"iterator field storage"}
+        if rowField != sparse: throw operations.InvalidOperation{"iterator field storage"}
         true
 
 field := (it: Iterator@, T: Type, index: I8): Void@ throws
-    ops.InvalidArgument, ops.InvalidOperation =>
+    operations.InvalidArgument, operations.InvalidOperation =>
     if (hasField(it, index, CSize(sizeof(T)), false)?):
-        if @it.query != 0 and raw.ecs_field_is_writeonly(it, index): throw ops.InvalidOperation{"write-only iterator field"}
-        if raw.ecs_field_stride(it, index) != CSize(sizeof(T)): throw ops.InvalidOperation{"use baseField for a derived component"}
+        if @it.query != 0 and raw.ecs_field_is_writeonly(it, index): throw operations.InvalidOperation{"write-only iterator field"}
+        if raw.ecs_field_stride(it, index) != CSize(sizeof(T)): throw operations.InvalidOperation{"use baseField for a derived component"}
         raw.ecs_field_w_size(it, CSize(sizeof(T)), index)
     else: 0
 
 baseField := (it: Iterator@, T: Type, index: I8): Void@ =>
     if (hasField(it, index, CSize(sizeof(T)), false)?):
-        if @it.query != 0 and raw.ecs_field_is_writeonly(it, index): throw ops.InvalidOperation{"write-only iterator field"}
+        if @it.query != 0 and raw.ecs_field_is_writeonly(it, index): throw operations.InvalidOperation{"write-only iterator field"}
         raw.ecs_base_field_w_size(it, CSize(sizeof(T)), index)
     else: 0
 
 fieldAt := (it: Iterator@, T: Type, index: I8, row: I32): Void@ =>
-    if it == 0 or row < 0 or row >= @it.count: throw ops.InvalidArgument{"ecs_field_at_w_size"}
+    if it == 0 or row < 0 or row >= @it.count: throw operations.InvalidArgument{"ecs_field_at_w_size"}
     if (hasField(it, index, CSize(sizeof(T)), true)?):
-        if @it.query != 0 and raw.ecs_field_is_writeonly(it, index): throw ops.InvalidOperation{"write-only iterator field"}
+        if @it.query != 0 and raw.ecs_field_is_writeonly(it, index): throw operations.InvalidOperation{"write-only iterator field"}
         raw.ecs_field_at_w_size(it, CSize(sizeof(T)), index, row)
     else: 0
 
 mutableField := (it: Iterator@, T: Type, index: I8): ~Void@ throws
-    ops.InvalidArgument, ops.InvalidOperation =>
+    operations.InvalidArgument, operations.InvalidOperation =>
     if (hasField(it, index, CSize(sizeof(T)), false)?):
-        if raw.ecs_field_is_readonly(it, index): throw ops.InvalidOperation{"read-only iterator field"}
-        if raw.ecs_field_stride(it, index) != CSize(sizeof(T)): throw ops.InvalidOperation{"use mutableBaseField for a derived component"}
+        if raw.ecs_field_is_readonly(it, index): throw operations.InvalidOperation{"read-only iterator field"}
+        if raw.ecs_field_stride(it, index) != CSize(sizeof(T)): throw operations.InvalidOperation{"use mutableBaseField for a derived component"}
         raw.ecs_field_w_size(it, CSize(sizeof(T)), index)
     else: 0
 
 mutableBaseField := (it: Iterator@, T: Type, index: I8): ~Void@ =>
     if (hasField(it, index, CSize(sizeof(T)), false)?):
-        if raw.ecs_field_is_readonly(it, index): throw ops.InvalidOperation{"read-only iterator field"}
+        if raw.ecs_field_is_readonly(it, index): throw operations.InvalidOperation{"read-only iterator field"}
         raw.ecs_base_field_w_size(it, CSize(sizeof(T)), index)
     else: 0
 
 mutableFieldAt := (it: Iterator@, T: Type, index: I8, row: I32): ~Void@ =>
-    if it == 0 or row < 0 or row >= @it.count: throw ops.InvalidArgument{"ecs_field_at_w_size"}
+    if it == 0 or row < 0 or row >= @it.count: throw operations.InvalidArgument{"ecs_field_at_w_size"}
     if (hasField(it, index, CSize(sizeof(T)), true)?):
-        if raw.ecs_field_is_readonly(it, index): throw ops.InvalidOperation{"read-only iterator field"}
+        if raw.ecs_field_is_readonly(it, index): throw operations.InvalidOperation{"read-only iterator field"}
         raw.ecs_field_at_w_size(it, CSize(sizeof(T)), index, row)
     else: 0
 
 requireColumn := (it: Iterator@, T: Type, index: I8): Void@ throws
-    ops.InvalidArgument, ops.InvalidOperation =>
+    operations.InvalidArgument, operations.InvalidOperation =>
     value := field(it, T, index)?
-    if value == 0 or not raw.ecs_field_is_self(it, index): throw ops.InvalidOperation{"expected a required, owned column"}
+    if value == 0 or not raw.ecs_field_is_self(it, index): throw operations.InvalidOperation{"expected a required, owned column"}
     value
 
 # Exhaustion releases a Flecs iterator. Early exits release it explicitly.
@@ -203,8 +197,8 @@ struct QueryCursor:
     iterator: ~Iterator
     active: ~Bool
 
-cursor := (world: World@, query: raw.ecs_query_t@): QueryCursor throws ops.InvalidArgument =>
-    if world == 0 or query == 0: throw ops.InvalidArgument{"ecs_query_iter"}
+cursor := (world: World@, query: raw.ecs_query_t@): QueryCursor throws operations.InvalidArgument =>
+    if world == 0 or query == 0: throw operations.InvalidArgument{"ecs_query_iter"}
     {raw.ecs_query_iter(world, query), true}
 
 advance := (c: ~QueryCursor@): Bool =>
