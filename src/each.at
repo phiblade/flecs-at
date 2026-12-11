@@ -349,12 +349,10 @@ onEach := (world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each)
     query: ~QueryText := {}
     expr := queryText(world, terms, count, query.bytes)?
     entity := namedEntity(world, name, false)?
-    ctx := native_heap.allocate(SystemContext)
+    ctx := native_heap.allocate<SystemContext>({action, false})
     if ctx == 0:
         raw.ecs_delete(world, entity)
         throw registration.RegistrationOutOfMemory{"onEach callback context"}
-    value: SystemContext := {action, false}
-    $string.memcpy(ctx, &value, CSize(sizeof(SystemContext)))
     desc: raw.ecs_system_desc_t := {
         entity = entity,
         query = {expr = expr},
