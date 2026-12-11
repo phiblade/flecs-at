@@ -1,6 +1,6 @@
 header "flecs.h"
 
-type ecs_os_api_free_t = (~Void@): Void
+alias ecs_os_api_free_t = (~Void@): Void
 type ecs_os_api_t:
     free_: ecs_os_api_free_t
 ecs_os_api: ecs_os_api_t

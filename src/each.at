@@ -5,9 +5,9 @@ import @string
 import registration as err
 import operations as ops
 
-type World = raw.ecs_world_t
-type Entity = raw.ecs_entity_t
-type Bytes = ~U8@
+alias World = raw.ecs_world_t
+alias Entity = raw.ecs_entity_t
+alias Bytes = ~U8@
 
 struct Component:
     name: CChar@
@@ -182,9 +182,9 @@ write := (row: Row@, c: Component): ~Void@ => field(row, c, true)
 readAs := (row: Row@, T: Type) => T@(read(row, component(T)))
 writeAs := (row: Row@, T: Type) => ~T@(write(row, component(T)))
 
-type Each = (Row@): Void
+alias Each = (Row@): Void
 struct SystemContext: action: Each; installed: ~Bool
-type ContextPtr = SystemContext@
+alias ContextPtr = SystemContext@
 
 # Flecs' default build has 32 terms. A batch uses scratch space on the stack.
 termLimit := 32

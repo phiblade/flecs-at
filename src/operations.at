@@ -3,9 +3,9 @@ import callback
 import raw
 import registration as err
 
-type World = raw.ecs_world_t
-type Entity = raw.ecs_entity_t
-type Query = raw.ecs_query_t
+alias World = raw.ecs_world_t
+alias Entity = raw.ecs_entity_t
+alias Query = raw.ecs_query_t
 
 struct InvalidArgument: operation: CChar@
 struct InvalidOperation: operation: CChar@
