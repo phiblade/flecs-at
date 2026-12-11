@@ -1,2 +1,6 @@
-# Keep the C byte pointer at the allocator boundary.
-allocate := (T: Type) => ~T@($stdlib.malloc(CSize(sizeof(T))))
+# Keep libc allocation and the initializer copy at the allocator boundary.
+allocate := <T>(value: T): ~T@ =>
+    ptr := ~T@($stdlib.malloc(CSize(sizeof(T))))
+    if ptr != 0:
+        $string.memcpy(ptr, &value, CSize(sizeof(T)))
+    ptr
