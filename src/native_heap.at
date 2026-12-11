@@ -1,0 +1,2 @@
+# Keep the C byte pointer at the allocator boundary.
+allocate := (T: Type) => ~T@($stdlib.malloc(CSize(sizeof(T))))

@@ -1,40 +1,35 @@
-import raw
-import raw: ecs_world_t as World, ecs_entity_t as Entity
-import each
-import registration
-import operations
-import metaNative as meta
-import @string
+alias World = raw.ecs_world_t
+alias Entity = raw.ecs_entity_t
 
 struct SchemaError:
     name: registration.RegistrationName
 
-initialize := (data: ~Void@, count: I32,
-               info: raw.ecs_type_info_t@): Void =>
+initialize := (data: ~Void@, count: I32, info: raw.ecs_type_info_t@): Void =>
     size := @info.size
     if @info.hooks.ctx == 0:
-        string.memset(data, 0, CSize(I64(size) * count))
+        $string.memset(data, 0, CSize(I64(size) * count))
     else:
         bytes := ~U8@(data)
         for i from 0 to count:
-            string.memcpy(bytes + I64(i) * size, @info.hooks.ctx, CSize(size))
+            $string.memcpy(bytes + I64(i) * size, @info.hooks.ctx, CSize(size))
 
 # The first registration installs the hooks. If non-null, value must point
 # to a T that remains alive for the world’s lifetime and can be byte-copied.
-define := (world: ~World@, T: Type, value: ~Void@,
-           remove: raw.ecs_iter_action_t): Entity throws
-    registration.ComponentAlignmentMismatch, registration.ComponentSizeMismatch,
-    registration.InvalidComponentLayout, registration.InvalidRegistrationContext,
-    registration.InvalidRegistrationName, registration.InvalidRegistrationParameter,
-    registration.RegistrationFailed, registration.RegistrationNameInUse,
-    registration.RegistrationOutOfMemory =>
+define := (world: ~World@, T: Type, value: ~Void@, remove: raw.ecs_iter_action_t): Entity throws
+        registration.ComponentAlignmentMismatch,
+        registration.ComponentSizeMismatch,
+        registration.InvalidComponentLayout,
+        registration.InvalidRegistrationContext,
+        registration.InvalidRegistrationName,
+        registration.InvalidRegistrationParameter,
+        registration.RegistrationFailed,
+        registration.RegistrationNameInUse,
+        registration.RegistrationOutOfMemory =>
     c := each.component(T)
     existing := each.lookupRegistration(world, c.name)?
     id := each.register(world, c)?
     if existing == 0:
-        hooks: raw.ecs_type_hooks_t := {
-            ctor = initialize, ctx = value, on_remove = remove
-        }
+        hooks: raw.ecs_type_hooks_t := {ctor = initialize, ctx = value, on_remove = remove}
         raw.ecs_set_hooks_id(world, id, &hooks)
     id
 
@@ -42,19 +37,23 @@ define := (world: ~World@, T: Type, value: ~Void@,
 removedValues := (it: ~raw.ecs_iter_t@, T: Type): ~Void@ =>
     raw.ecs_field_w_size(it, CSize(sizeof(T)), 0)
 
-member := (world: ~World@, id: Entity, name: CChar@, kind: Entity,
-           count: I32): Entity throws
-    SchemaError, operations.InvalidArgument, operations.InvalidEntity =>
+member := (
+        world: ~World@,
+        id: Entity,
+        name: CChar@,
+        kind: Entity,
+        count: I32
+): Entity throws operations.InvalidArgument, operations.InvalidEntity, SchemaError =>
     if world == 0 or name == 0 or name[0] == 0 or count < 0:
         throw operations.InvalidArgument{"schema.member"}
     if id == 0 or not raw.ecs_is_alive(world, id):
         throw operations.InvalidEntity{id}
     if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
         throw operations.InvalidArgument{"member type has no storage"}
-    existing := meta.ecs_struct_get_member(world, id, name)
+    existing := metaNative.ecs_struct_get_member(world, id, name)
     if existing == 0:
-        m: meta.ecs_member_t := {name = name, type = kind, count = count}
-        if meta.ecs_struct_add_member(world, id, &m) != 0:
+        m: metaNative.ecs_member_t := {name = name, type = kind, count = count}
+        if metaNative.ecs_struct_add_member(world, id, &m) != 0:
             throw SchemaError{registration.snapshot(name)}
     else:
         if @existing.type != kind or @existing.count != count:
@@ -62,27 +61,31 @@ member := (world: ~World@, id: Entity, name: CChar@, kind: Entity,
     id
 
 vector := (world: ~World@, name: CChar@, kind: Entity): Entity throws
-    SchemaError, operations.InvalidArgument, registration.InvalidRegistrationContext,
-    registration.InvalidRegistrationName, registration.InvalidRegistrationParameter,
-    registration.RegistrationFailed, registration.RegistrationNameInUse,
-    registration.RegistrationOutOfMemory =>
+        operations.InvalidArgument,
+        registration.InvalidRegistrationContext,
+        registration.InvalidRegistrationName,
+        registration.InvalidRegistrationParameter,
+        registration.RegistrationFailed,
+        registration.RegistrationNameInUse,
+        registration.RegistrationOutOfMemory,
+        SchemaError =>
     id := each.lookupRegistration(world, name)?
     if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
         throw operations.InvalidArgument{"vector element type has no storage"}
     if id != 0:
-        info := meta.EcsVector@(raw.ecs_get_id(world, id, meta.FLECS_IDEcsVectorID_))
+        info := metaNative.EcsVector@(raw.ecs_get_id(world, id, metaNative.FLECS_IDEcsVectorID_))
         if info == 0 or @info.type != kind:
             throw SchemaError{registration.snapshot(name)}
         id
     else:
         entity := each.namedEntity(world, name, false)?
-        desc: meta.ecs_vector_desc_t := {entity = entity, type = kind}
-        result := meta.ecs_vector_init(world, &desc)
+        desc: metaNative.ecs_vector_desc_t := {entity = entity, type = kind}
+        result := metaNative.ecs_vector_init(world, &desc)
         if result == 0:
             raw.ecs_delete(world, entity)
             throw SchemaError{registration.snapshot(name)}
         result
 
 # Append one uninitialized T to a vector whose element type is T.
-appendElement := (v: ~meta.ecs_vec_t@, T: Type): ~Void@ =>
-    meta.ecs_vec_append(0, v, I32(sizeof(T)))
+appendElement := (v: ~metaNative.ecs_vec_t@, T: Type): ~Void@ =>
+    metaNative.ecs_vec_append(0, v, I32(sizeof(T)))

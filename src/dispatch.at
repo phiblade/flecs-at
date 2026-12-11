@@ -1,12 +1,11 @@
-import callback
-import raw
-import callback: CallbackFailed, CallbackPanic
+alias CallbackFailed = callback.CallbackFailed
+alias CallbackPanic = callback.CallbackPanic
 
 add_id := (
         world: ~raw.ecs_world_t@,
         entity: raw.ecs_entity_t,
         component: raw.ecs_id_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_add_id(world, entity, component)
@@ -16,7 +15,7 @@ remove_id := (
         world: ~raw.ecs_world_t@,
         entity: raw.ecs_entity_t,
         component: raw.ecs_id_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_remove_id(world, entity, component)
@@ -28,7 +27,7 @@ set_id := (
         component: raw.ecs_id_t,
         size: CSize,
         ptr: Void@
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_set_id(world, entity, component, size, ptr)
@@ -37,20 +36,20 @@ set_id := (
 progress := (
         world: ~raw.ecs_world_t@,
         delta_time: CFloat
-): CBool throws CallbackFailed, CallbackPanic! =>
+): CBool throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, true)
     value := raw.ecs_progress(world, delta_time)
     callback.flecs_at_finish(&frame)!
     value
 
-endReadonly := (world: ~raw.ecs_world_t@): Void throws CallbackFailed, CallbackPanic! =>
+endReadonly := (world: ~raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_readonly_end(world)
     callback.flecs_at_finish(&frame)!
 
-merge := (stage: ~raw.ecs_world_t@): Void throws CallbackFailed, CallbackPanic! =>
+merge := (stage: ~raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, stage, false)
     raw.ecs_merge(stage)
@@ -60,7 +59,7 @@ modifiedId := (
         world: ~raw.ecs_world_t@,
         entity: raw.ecs_entity_t,
         component: raw.ecs_id_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_modified_id(world, entity, component)
@@ -69,7 +68,7 @@ modifiedId := (
 clear := (
         world: ~raw.ecs_world_t@,
         entity: raw.ecs_entity_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_clear(world, entity)
@@ -78,7 +77,7 @@ clear := (
 delete := (
         world: ~raw.ecs_world_t@,
         entity: raw.ecs_entity_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_delete(world, entity)
@@ -87,7 +86,7 @@ delete := (
 deleteWith := (
         world: ~raw.ecs_world_t@,
         component: raw.ecs_id_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_delete_with(world, component)
@@ -96,7 +95,7 @@ deleteWith := (
 emit := (
         world: ~raw.ecs_world_t@,
         desc: ~raw.ecs_event_desc_t@
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_emit(world, desc)
@@ -105,7 +104,7 @@ emit := (
 enqueue := (
         world: ~raw.ecs_world_t@,
         desc: ~raw.ecs_event_desc_t@
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_enqueue(world, desc)
@@ -114,7 +113,7 @@ enqueue := (
 removeAll := (
         world: ~raw.ecs_world_t@,
         component: raw.ecs_id_t
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_remove_all(world, component)
@@ -125,7 +124,7 @@ run := (
         system: raw.ecs_entity_t,
         delta_time: CFloat,
         param: ~Void@
-): raw.ecs_entity_t throws CallbackFailed, CallbackPanic! =>
+): raw.ecs_entity_t throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     value := raw.ecs_run(world, system, delta_time, param)
@@ -136,7 +135,7 @@ runPipeline := (
         world: ~raw.ecs_world_t@,
         pipeline: raw.ecs_entity_t,
         delta_time: CFloat
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, true)
     raw.ecs_run_pipeline(world, pipeline, delta_time)
@@ -149,14 +148,14 @@ runWorker := (
         stage_count: I32,
         delta_time: CFloat,
         param: ~Void@
-): raw.ecs_entity_t throws CallbackFailed, CallbackPanic! =>
+): raw.ecs_entity_t throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     value := raw.ecs_run_worker(world, system, stage_current, stage_count, delta_time, param)
     callback.flecs_at_finish(&frame)!
     value
 
-frameEnd := (world: ~raw.ecs_world_t@): Void throws CallbackFailed, CallbackPanic! =>
+frameEnd := (world: ~raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_frame_end(world)
@@ -165,13 +164,13 @@ frameEnd := (world: ~raw.ecs_world_t@): Void throws CallbackFailed, CallbackPani
 tableClearEntities := (
         world: ~raw.ecs_world_t@,
         table: ~raw.ecs_table_t@
-): Void throws CallbackFailed, CallbackPanic! =>
+): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     raw.ecs_table_clear_entities(world, table)
     callback.flecs_at_finish(&frame)!
 
-fini := (world: ~raw.ecs_world_t@): CInt throws CallbackFailed, CallbackPanic! =>
+fini := (world: ~raw.ecs_world_t@): CInt throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
     callback.flecs_at_begin(&frame, world, false)
     value := raw.ecs_fini(world)

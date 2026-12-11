@@ -1,35 +1,34 @@
-import @flecs
-import @flecs: Iterator, World
+alias Iterator = $flecs.Iterator
+alias World = $flecs.World
 
 notice := (it: ~Iterator@): Void =>
     seen := ~Int@(@it.ctx)
     @seen += @it.count
 
 check := (): Bool throws
-    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
-    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
-    flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
-    flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
-    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
-    flecs.WorldCloseFailed, flecs.WorldCreationFailed, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    world := flecs.world()?
-    exercise(world) !: *: flecs.close(world)!
+    $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
+    $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidEntity,
+    $flecs.InvalidOperation, $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
+    $flecs.InvalidRegistrationParameter, $flecs.OperationFailed, $flecs.OutOfMemory,
+    $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory,
+    $flecs.WorldCloseFailed, $flecs.WorldCreationFailed, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    world := $flecs.world()?
+    exercise(world) !: *: $flecs.close(world)!
 
 exercise := (world: ~World@): Bool throws
-    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
-    flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
-    flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
-    flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
-    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    tag := flecs.named(world, "Observed")?
+    $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
+    $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidEntity,
+    $flecs.InvalidOperation, $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
+    $flecs.InvalidRegistrationParameter, $flecs.OperationFailed, $flecs.OutOfMemory,
+    $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    tag := $flecs.named(world, "Observed")?
     seen: ~Int := 0
-    desc: ~flecs.ObserverDesc := {query = {expr = "Observed"}, callback = notice,
-                                  ctx = &seen}
-    flecs.onEvent(world, flecs.OnAdd, &desc)?
-    e := flecs.entity(world)?
-    flecs.add(world, e, tag)!
-    flecs.remove(world, e, tag)!
-    nullDesc := flecs.onEvent(world, flecs.OnSet, 0) ?: flecs.InvalidArgument: 0
+    desc: ~$flecs.ObserverDesc := {query = {expr = "Observed"}, callback = notice, ctx = &seen}
+    $flecs.onEvent(world, $flecs.OnAdd, &desc)?
+    e := $flecs.entity(world)?
+    $flecs.add(world, e, tag)!
+    $flecs.remove(world, e, tag)!
+    nullDesc := $flecs.onEvent(world, $flecs.OnSet, 0) ?: $flecs.InvalidArgument: 0
     seen == 1 and nullDesc == 0 and queued(world, e)!
 
 struct Payload: value: Int
@@ -39,22 +38,22 @@ receive := (it: ~Iterator@): Void =>
     payload := Payload@(@it.param)
     @sequence = @sequence * Int(10) + @payload.value
 
-queued := (world: ~World@, target: flecs.Entity): Bool throws
-    flecs.ComponentAlignmentMismatch, flecs.ComponentSizeMismatch, flecs.InvalidArgument,
-    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
-    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
-    flecs.InvalidRegistrationParameter, flecs.OperationFailed, flecs.OutOfMemory,
-    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory, flecs.CallbackFailed, flecs.CallbackPanic! =>
-    event := flecs.register(world, flecs.component(Payload))?
+queued := (world: ~World@, target: $flecs.Entity): Bool throws
+    $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.InvalidArgument,
+    $flecs.InvalidComponentLayout, $flecs.InvalidEntity, $flecs.InvalidOperation,
+    $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
+    $flecs.InvalidRegistrationParameter, $flecs.OperationFailed, $flecs.OutOfMemory,
+    $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+    event := $flecs.register(world, $flecs.component(Payload))?
     sequence: ~Int := 0
-    desc: ~flecs.ObserverDesc := {query = {expr = "_"}, callback = receive, ctx = &sequence}
-    observer := flecs.onEvent(world, event, &desc)?
-    stage := flecs.getStage(world, 0)?
-    flecs.beginReadonly(world, false)
+    desc: ~$flecs.ObserverDesc := {query = {expr = "_"}, callback = receive, ctx = &sequence}
+    observer := $flecs.onEvent(world, event, &desc)?
+    stage := $flecs.getStage(world, 0)?
+    $flecs.beginReadonly(world, false)
     for i from 1 to 3:
         payload: Payload := {Int(i)}
-        message: ~flecs.EventDesc := {event = event, entity = target, const_param = &payload}
-        flecs.enqueue(stage, &message)!
-    flecs.endReadonly(world)!
-    flecs.delete(world, observer)!
+        message: ~$flecs.EventDesc := {event = event, entity = target, const_param = &payload}
+        $flecs.enqueue(stage, &message)!
+    $flecs.endReadonly(world)!
+    $flecs.delete(world, observer)!
     sequence == 12
