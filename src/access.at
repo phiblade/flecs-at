@@ -6,10 +6,10 @@ import flags
 import operations as ops
 import calls: OperationFailed
 
-type World = raw.ecs_world_t
-type Entity = raw.ecs_entity_t
-type Id = raw.ecs_id_t
-type Iterator = raw.ecs_iter_t
+alias World = raw.ecs_world_t
+alias Entity = raw.ecs_entity_t
+alias Id = raw.ecs_id_t
+alias Iterator = raw.ecs_iter_t
 
 checkEntity := (world: World@, entity: Entity, id: Id, operation: CChar@): Bool throws
     ops.InvalidArgument, ops.InvalidEntity =>

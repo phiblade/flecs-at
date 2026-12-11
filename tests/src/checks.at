@@ -3,8 +3,8 @@ import @stdio
 import @string
 
 struct Number: n: ~I64
-type WriteNumber = ~Number@
-type ReadNumber = Number@
+alias WriteNumber = ~Number@
+alias ReadNumber = Number@
 counter: flecs.Component := {"Counter", sizeof(Number), alignof(Number)}
 amount: flecs.Component := {"Amount", sizeof(Number), alignof(Number)}
 absent: flecs.Component := {"Absent", sizeof(Number), alignof(Number)}

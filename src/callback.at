@@ -3,7 +3,7 @@ import raw
 
 struct CallbackFailed: operation: CChar@
 struct CallbackPanic: operation: CChar@
-type Action = (~raw.ecs_iter_t@): Void throws CallbackFailed, CallbackPanic!
+alias Action = (~raw.ecs_iter_t@): Void throws CallbackFailed, CallbackPanic!
 
 type flecs_at_frame: world: raw.ecs_world_t@
 flecs_at_begin := (frame: ~flecs_at_frame@, world: raw.ecs_world_t@, workers: Bool): Void

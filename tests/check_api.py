@@ -6,7 +6,7 @@ root = Path(__file__).resolve().parents[1]
 src = root / "src"
 native = set(re.findall(r"^(ecs_\w+) := \(", (src / "raw.at").read_text(), re.M))
 exports = {}
-source = re.sub(r"#.*", "", (src / "index.at").read_text())
+source = re.sub(r"#.*", "", (src / "root.at").read_text())
 for statement in re.split(r"(?=^\S)", source, flags=re.M):
     if not statement.startswith("import "):
         continue
