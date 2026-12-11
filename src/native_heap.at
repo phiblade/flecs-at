@@ -1,0 +1,2 @@
+malloc := (size: CSize): ~Void@
+free := (base: ~Void@): Void

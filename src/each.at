@@ -2,6 +2,7 @@ import dispatch as delivery
 import callback
 import raw
 import @string
+import native_heap
 import registration as err
 import operations as ops
 
@@ -216,7 +217,7 @@ dispatch := (it: ~raw.ecs_iter_t@): Void =>
 release := (context: ~Void@): Void =>
     # An unsuccessful ecs_system_init may already have called this destructor.
     state := ContextPtr(context)
-    if @state.installed: free(context)
+    if @state.installed: native_heap.free(context)
 
 # Build Flecs DSL from resolved numeric IDs. Each term fits 40 bytes including
 # its access mode, 20 decimal digits, "(self)", separator, and terminator.
@@ -263,10 +264,12 @@ onEach := (world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each)
     query: ~QueryText := {}
     expr := queryText(world, terms, count, query.bytes)?
     entity := namedEntity(world, name, false)?
-    ctx := alloc(SystemContext{action, false})
+    ctx := ~SystemContext@(native_heap.malloc(CSize(sizeof(SystemContext))))
     if ctx == 0:
         raw.ecs_delete(world, entity)
         throw err.RegistrationOutOfMemory{"onEach callback context"}
+    value: SystemContext := {action, false}
+    string.memcpy(ctx, &value, CSize(sizeof(SystemContext)))
     desc: raw.ecs_system_desc_t := {
         entity = entity, query = {expr = expr}, phase = raw.EcsOnUpdate, callback = dispatch, ctx = ctx, ctx_free = release
     }
@@ -275,7 +278,7 @@ onEach := (world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each)
     if system == 0:
         code := raw.ecs_log_last_error()
         if raw.ecs_is_alive(world, entity): raw.ecs_delete(world, entity)
-        free(ctx)
+        native_heap.free(ctx)
         err.nativeFailure("ecs_system_init", name, code)?
     @ctx.installed = true
     system
