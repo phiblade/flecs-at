@@ -44,7 +44,7 @@ progress := (
     callback.flecs_at_begin(&frame, world, true)
     value := raw.ecs_progress(world, delta_time)
     callback.flecs_at_finish(&frame)!
-    value
+    return value
 
 endReadonly := (world: ~raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
@@ -132,7 +132,7 @@ run := (
     callback.flecs_at_begin(&frame, world, false)
     value := raw.ecs_run(world, system, delta_time, param)
     callback.flecs_at_finish(&frame)!
-    value
+    return value
 
 runPipeline := (
     world: ~raw.ecs_world_t@,
@@ -156,7 +156,7 @@ runWorker := (
     callback.flecs_at_begin(&frame, world, false)
     value := raw.ecs_run_worker(world, system, stage_current, stage_count, delta_time, param)
     callback.flecs_at_finish(&frame)!
-    value
+    return value
 
 frameEnd := (world: ~raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed =>
     frame: ~callback.flecs_at_frame := {}
@@ -178,4 +178,4 @@ fini := (world: ~raw.ecs_world_t@): CInt throws CallbackPanic!, CallbackFailed =
     callback.flecs_at_begin(&frame, world, false)
     value := raw.ecs_fini(world)
     callback.flecs_at_finish(&frame)!
-    value
+    return value

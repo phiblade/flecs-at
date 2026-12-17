@@ -21,9 +21,8 @@ moveOnce := (world: ~flecs.World@): Bool throws
     flecs.progress(world, 0.5)!
 
     p := flecs.requireComponent(world, actor, Position)?
-    @p.x == 12 and @p.y == 19
+    return @p.x == 12 and @p.y == 19
 
 world := flecs.world()?
-ok := moveOnce(world) !:
-    *: flecs.close(world)!
+ok := moveOnce(world) !*: flecs.close(world)!
 0 if ok else 1

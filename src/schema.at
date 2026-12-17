@@ -40,7 +40,7 @@ define := (world: ~World@, T: Type, value: ~Void@, remove: raw.ecs_iter_action_t
     if existing == 0:
         hooks: raw.ecs_type_hooks_t := {ctor = initialize, ctx = value, on_remove = remove}
         raw.ecs_set_hooks_id(world, id, &hooks)
-    id
+    return id
 
 # The removal hook's first field contains the T values being removed.
 removedValues := (it: ~raw.ecs_iter_t@, T: Type): ~Void@ =>
@@ -67,7 +67,7 @@ member := (
     else:
         if @existing.type != kind or @existing.count != count:
             throw SchemaError{registration.snapshot(name)}
-    id
+    return id
 
 vector := (world: ~World@, name: CChar@, kind: Entity): Entity throws
     operations.InvalidArgument,
@@ -82,7 +82,7 @@ vector := (world: ~World@, name: CChar@, kind: Entity): Entity throws
     id := each.lookupRegistration(world, name)?
     if kind == 0 or raw.ecs_get_type_info(world, kind) == 0:
         throw operations.InvalidArgument{"vector element type has no storage"}
-    if id != 0:
+    return if id != 0:
         info := metaNative.EcsVector@(raw.ecs_get_id(world, id, metaNative.FLECS_IDEcsVectorID_))
         if info == 0 or @info.type != kind:
             throw SchemaError{registration.snapshot(name)}

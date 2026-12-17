@@ -32,7 +32,7 @@ value := (world: flecs.World@, e: flecs.Entity): I64 throws
     flecs.RegistrationNameInUse
 =>
     p := ReadNumber(flecs.require(world, e, counter)?)
-    @p.n
+    return @p.n
 
 install := (world: ~flecs.World@, name: CChar@, reverse: Bool): flecs.Entity throws
     flecs.InvalidRegistrationContext,
@@ -47,14 +47,14 @@ install := (world: ~flecs.World@, name: CChar@, reverse: Bool): flecs.Entity thr
     a := flecs.inOut(counter)
     b := flecs.input(amount)
     terms := [b, a] if reverse else [a, b]
-    flecs.onEach(world, name, terms, 2, add)?
+    return flecs.onEach(world, name, terms, 2, add)?
 
 struct CheckFailure: message: CChar@
 
 expect := (ok: Bool, message: CChar@): Bool throws CheckFailure =>
     if not ok:
         throw CheckFailure{message}
-    true
+    return true
 
 # An unexpected success must fail a test that expects a particular exception.
 rejects := (world: ~flecs.World@, component: flecs.Component): Bool throws
@@ -69,7 +69,7 @@ rejects := (world: ~flecs.World@, component: flecs.Component): Bool throws
     flecs.RegistrationOutOfMemory
 =>
     flecs.register(world, component)?
-    false
+    return false
 
 checkVariables := (query: flecs.Query@): Bool throws
     CheckFailure,
@@ -81,7 +81,7 @@ checkVariables := (query: flecs.Query@): Bool throws
     missing := flecs.requireVar(query, "missing") ?:
         flecs.MissingQueryVariable: (e: flecs.MissingQueryVariable) =>
             -1 if string.strcmp(e.name.bytes, "missing") == 0 else -2
-    expect(missing == -1, "report the missing query variable")?
+    return expect(missing == -1, "report the missing query variable")?
 
 scopedEntity := (world: ~flecs.World@, scope: flecs.Entity): Bool throws
     CheckFailure,
@@ -92,8 +92,8 @@ scopedEntity := (world: ~flecs.World@, scope: flecs.Entity): Bool throws
     flecs.RegistrationNameInUse
 =>
     child := flecs.named(world, "Child")?
-    expect(child == flecs.lookupChild(world, scope, "Child"),
-           "resolve names inside the current scope")?
+    return expect(child == flecs.lookupChild(world, scope, "Child"),
+                  "resolve names inside the current scope")?
 
 checkQuery := (world: ~flecs.World@): Bool throws
     CheckFailure,
@@ -108,11 +108,9 @@ checkQuery := (world: ~flecs.World@): Bool throws
     tag := flecs.named(world, "Relation")?
     expect(tag == flecs.named(world, "Relation")?, "find the existing named entity")?
     previous := flecs.setScope(world, tag)
-    scopedEntity(world, tag) ?:
-        *: flecs.setScope(world, previous)
+    scopedEntity(world, tag) ?*: flecs.setScope(world, previous)
     query := flecs.query(world, "Relation($this, $target)")?
-    checkVariables(query) ?:
-        *: flecs.closeQuery(query)
+    return checkVariables(query) ?*: flecs.closeQuery(query)
 
 struct Stamina: value: I64
 struct Team: id: U8
@@ -238,12 +236,12 @@ exercise := (first: ~flecs.World@, second: ~flecs.World@): Bool throws
     expect(doubled != 0, "install Double")?
     expect(value(first, x)? == 22, "double x")?
     expect(value(first, z)? == 20, "double z")?
-    true
+    return true
 
 report := (failure: CheckFailure): Bool =>
     stdio.fputs(failure.message, stdio.stderr)
     stdio.fputc(10, stdio.stderr)
-    false
+    return false
 
 checkSecond := (first: ~flecs.World@): Bool throws
     flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -256,7 +254,7 @@ checkSecond := (first: ~flecs.World@): Bool throws
     flecs.WorldCloseFailed, flecs.WorldCreationFailed
 =>
     second := flecs.world()?
-    exercise(first, second) !:
+    return exercise(first, second) !:
         CheckFailure: (failure: CheckFailure) => report(failure)
         *: flecs.close(second)!
 
@@ -271,5 +269,4 @@ check := (): Bool throws
     flecs.WorldCloseFailed, flecs.WorldCreationFailed
 =>
     first := flecs.world()?
-    checkSecond(first) !:
-        *: flecs.close(first)!
+    return checkSecond(first) !*: flecs.close(first)!

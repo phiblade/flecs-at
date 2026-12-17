@@ -27,7 +27,7 @@ attempt := (world: ~raw.ecs_world_t@, component: flecs.Component, code: CInt): B
 =>
     fail_native(componentInit, code)
     flecs.register(world, component)?
-    false
+    return false
 
 registrations := (world: ~raw.ecs_world_t@): Bool throws
     flecs.ComponentAlignmentMismatch,
@@ -52,7 +52,7 @@ registrations := (world: ~raw.ecs_world_t@): Bool throws
         flecs.RegistrationNameInUse: (e: flecs.RegistrationNameInUse) =>
             e.code == raw.ECS_ALREADY_DEFINED
     recovered := flecs.register(world, component)?
-    noCode and unknown and memory and name and recovered != 0 and flecs.register(
+    return noCode and unknown and memory and name and recovered != 0 and flecs.register(
         world, component
     )? == recovered
 
@@ -83,7 +83,7 @@ creations := (world: ~raw.ecs_world_t@): Bool throws
     fail_native(queryInit, raw.ECS_INVALID_OPERATION)
     flecs.query(world, "Player") ?:
         flecs.InvalidOperation: caught += 1
-    caught == 3 and noCode and named == 0
+    return caught == 3 and noCode and named == 0
 
 systems := (world: ~flecs.World@): Bool throws
     flecs.CallbackPanic!,
@@ -104,7 +104,7 @@ systems := (world: ~flecs.World@): Bool throws
     fail_native(systemRollback, raw.ECS_OUT_OF_MEMORY)
     rolledBack := flecs.system(world, &desc, tick) !: flecs.OutOfMemory: 0
     retry := flecs.system(world, &desc, tick)!
-    stale == 0 and rolledBack == 0 and retry != 0
+    return stale == 0 and rolledBack == 0 and retry != 0
 
 checkWorld := (world: ~raw.ecs_world_t@): Bool throws
     flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -131,11 +131,10 @@ check := (): Bool throws
     flecs.world() ?:
         flecs.WorldCreationFailed: caught = true
     world := flecs.world()?
-    valid := checkWorld(world) !:
-        *: flecs.close(world)!
+    valid := checkWorld(world) !*: flecs.close(world)!
     closing := flecs.world()?
     fail_native(worldFini, 9003)
     status := flecs.close(closing) !:
         flecs.WorldCloseFailed: (e: flecs.WorldCloseFailed) =>
             -1 if e.status == -1 and e.code == 9003 else 0
-    caught and valid and status == -1
+    return caught and valid and status == -1
