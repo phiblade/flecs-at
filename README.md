@@ -36,7 +36,7 @@ The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, adv
 
 ## Run it
 
-The tested toolchain uses At `127dfd3` (`atc` and `pat`) and ap `78e72f0`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/127dfd397d0d3a2a66450ad68ce8b03881770263) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+The tested toolchain uses At `aca1fc6` (`atc` and `pat`) and ap `78e72f0`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/aca1fc656623abd85124f8f7c9840d1fd952fbbe) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 Run `git config --local core.hooksPath .githooks` once in your clone to enable the pre-commit hook. It runs `pat` on fully staged At files and checks the staged version of partially staged files. Keep `pat` on your path. Run `pat src examples tests` to format the full tree.
 

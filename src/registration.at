@@ -9,7 +9,7 @@ snapshot := (name: CChar@): RegistrationName =>
     saved: ~RegistrationName := {}
     if name != 0:
         string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
-    saved
+    return saved
 
 struct InvalidRegistrationName: name: RegistrationName
 struct InvalidRegistrationContext: reason: CChar@

@@ -38,7 +38,7 @@ exercise := (world: ~flecs.World@): Bool throws
     flecs.progress(world, 0.1)!
     changed := flecs.requireComponent(world, actor, Health)?
     unchanged := flecs.findComponent(world, actor, Armor)?
-    not unregistered and not absent and missing == actor and @changed.points == 10 and @unchanged.points == 3
+    return not unregistered and not absent and missing == actor and @changed.points == 10 and @unchanged.points == 3
 
 absentRequired := (world: flecs.World@, actor: flecs.Entity): flecs.Entity throws
     flecs.ComponentAlignmentMismatch,
@@ -51,7 +51,7 @@ absentRequired := (world: flecs.World@, actor: flecs.Entity): flecs.Entity throw
     flecs.RegistrationNameInUse
 =>
     flecs.requireComponent(world, actor, Ammo)?
-    flecs.Entity(0)
+    return flecs.Entity(0)
 
 check := (): Bool throws
     flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -63,4 +63,4 @@ check := (): Bool throws
     flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed
 =>
     world := flecs.world()?
-    exercise(world) !: *: flecs.close(world)!
+    return exercise(world) !*: flecs.close(world)!

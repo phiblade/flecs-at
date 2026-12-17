@@ -21,7 +21,7 @@ onEvent := (
     unless raw.ecs_is_alive(world, event):
         throw operations.InvalidEntity{event}
     observerNative.flecs_at_observer_event(desc, event)
-    calls.observerFromDesc(world, desc)?
+    return calls.observerFromDesc(world, desc)?
 
 onFallibleEvent := (
     world: ~raw.ecs_world_t@,
@@ -55,4 +55,4 @@ onFallibleEvent := (
     if id == 0:
         code := operations.failureCode("ecs_observer_init", operations.lastCode(capture))?
         throw calls.OperationFailed{"ecs_observer_init", code}
-    id
+    return id
