@@ -133,7 +133,7 @@ exercise := (world: ~flecs.World@, state: ~Fixture@, tickState: ~Tick@): Bool th
         phase = flecs.OnStore, ctx = &cleanups,
         callback = (it: ~flecs.Iterator@): Void => flecs.deliverCallback(it, count)
     }
-    flecs.onFallibleSystem(world, &update, count)!
+    flecs.system(world, &update, count)!
     flecs.systemFromDesc(world, &cleanup)?
     failed: ~Bool := false
     flecs.progress(world, 0.01) !: flecs.CallbackFailed: failed = true
@@ -162,12 +162,12 @@ exercise := (world: ~flecs.World@, state: ~Fixture@, tickState: ~Tick@): Bool th
         ctx = tickState,
         ctx_free = release
     }
-    handle := flecs.onFallibleSystem(world, &desc, run)!
+    handle := flecs.system(world, &desc, run)!
     if handle != name or desc.callback != 0:
         return false
-    missing := flecs.onFallibleSystem(world, 0, run) !: flecs.InvalidArgument: 0
-    duplicate := flecs.onFallibleSystem(world, &desc, run) !: flecs.InvalidOperation: 0
-    conflict := flecs.onFallibleSystem(world, &system, run) !: flecs.InvalidArgument: 0
+    missing := flecs.system(world, 0, run) !: flecs.InvalidArgument: 0
+    duplicate := flecs.system(world, &desc, run) !: flecs.InvalidOperation: 0
+    conflict := flecs.system(world, &system, run) !: flecs.InvalidArgument: 0
     if missing or duplicate or conflict or @tickState.releases:
         return false
     if mode := environment.getenv("FLECS_AT_TEST_UNCAUGHT"):
@@ -184,7 +184,7 @@ exercise := (world: ~flecs.World@, state: ~Fixture@, tickState: ~Tick@): Bool th
     @tickState.mode = 0
     flecs.progress(world, 0.01)!
     flecs.delete(world, handle)!
-    expired := flecs.onFallibleSystem(world, &desc, run) !: flecs.InvalidEntity: 0
+    expired := flecs.system(world, &desc, run) !: flecs.InvalidEntity: 0
     if expired or @tickState.releases != 1:
         return false
     flecs.progress(world, 0.01)!

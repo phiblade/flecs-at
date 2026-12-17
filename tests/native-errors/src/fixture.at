@@ -98,12 +98,12 @@ systems := (world: ~flecs.World@): Bool throws
     tick := (it: ~flecs.Iterator@): Void throws flecs.CallbackPanic!, flecs.CallbackFailed =>
         return
     fail_native(systemInit, 0)
-    stale := flecs.onFallibleSystem(world, &desc, tick) !:
+    stale := flecs.system(world, &desc, tick) !:
         flecs.OperationFailed: (e: flecs.OperationFailed) =>
             0 if e.code == 0 and string.strcmp(e.operation, "ecs_system_init") == 0 else 1
     fail_native(systemRollback, raw.ECS_OUT_OF_MEMORY)
-    rolledBack := flecs.onFallibleSystem(world, &desc, tick) !: flecs.OutOfMemory: 0
-    retry := flecs.onFallibleSystem(world, &desc, tick)!
+    rolledBack := flecs.system(world, &desc, tick) !: flecs.OutOfMemory: 0
+    retry := flecs.system(world, &desc, tick)!
     stale == 0 and rolledBack == 0 and retry != 0
 
 checkWorld := (world: ~raw.ecs_world_t@): Bool throws

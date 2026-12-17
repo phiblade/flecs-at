@@ -435,7 +435,7 @@ systemFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@): raw.
     result
 
 # Keep the caller's query, phase and ctx. The binding owns only the callback.
-onFallibleSystem := (
+system := (
     world: ~raw.ecs_world_t@,
     desc: raw.ecs_system_desc_t@,
     action: callback.Action
@@ -449,9 +449,9 @@ onFallibleSystem := (
     operations.OutOfMemory
 =>
     if desc == 0 or action == 0:
-        throw operations.InvalidArgument{"onFallibleSystem"}
+        throw operations.InvalidArgument{"system"}
     unless callback.flecs_at_system_callback_available(desc):
-        throw operations.InvalidArgument{"onFallibleSystem owns the callback"}
+        throw operations.InvalidArgument{"system owns the callback"}
     operations.attachCallbacks(world)?
     if @desc.entity:
         unless raw.ecs_is_alive(world, @desc.entity):

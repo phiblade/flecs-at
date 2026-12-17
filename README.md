@@ -113,7 +113,7 @@ Call `flecs.enableMonitor(world)?` during startup to collect Flecs statistics an
 
 ## Fallible systems
 
-Pass a single throwing action to `onFallibleSystem(world, &desc, action)!`. It returns the system entity. For example, given a registered `Lifetime` component with a writable `seconds` field, this system counts down once per frame.
+Pass a single throwing action to `flecs.system(world, &desc, action)!`. It returns the system entity. For example, given a registered `Lifetime` component with a writable `seconds` field, this system counts down once per frame.
 
 ```text
 import * as flecs from "flecs"
@@ -129,7 +129,7 @@ desc: flecs.SystemDesc := {
     phase = flecs.OnUpdate,
     query = {expr = "[inout] Lifetime"}
 }
-system := flecs.onFallibleSystem(world, &desc, tick)!
+handle := flecs.system(world, &desc, tick)!
 ```
 
 Leave the descriptor’s callback empty. The binding copies the descriptor and stores the action separately from your `ctx` and `ctx_free`. Flecs releases the action when you delete the system or close the world. A conflicting callback raises `InvalidArgument`. An entity that already has a system raises `InvalidOperation`.

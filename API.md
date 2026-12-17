@@ -228,7 +228,7 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_stage_new` | `newStage?` | Owned stage. Release with `closeStage`. |
 | `ecs_strip_generation` | `stripGeneration` | The entity ID without the generation count. |
 | `ecs_system_get` | `systemGet` | Borrowed system pointer or null. |
-| `ecs_system_init` | `systemFromDesc?` | The system entity. Use `onFallibleSystem(world, &desc, action)!` to register a throwing `CallbackAction`. |
+| `ecs_system_init` | `systemFromDesc?` | The system entity. Use `flecs.system(world, &desc, action)!` to register a throwing `CallbackAction`. |
 | `ecs_system_set_group` | `systemSetGroup` | Performs the operation. |
 | `ecs_system_update` | `systemUpdate?` | The system entity, or 0 if the operation failed. |
 | `ecs_table_add_id` | `tableAddId?` | The resulting table. |
