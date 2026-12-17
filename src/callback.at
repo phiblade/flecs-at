@@ -20,3 +20,11 @@ flecs_at_observe := (
         action: Action,
         outOfMemory: ~Bool@
 ): raw.ecs_entity_t
+
+flecs_at_system_callback_available := (desc: raw.ecs_system_desc_t@): Bool
+flecs_at_system := (
+        world: ~raw.ecs_world_t@,
+        desc: raw.ecs_system_desc_t@,
+        action: Action,
+        outOfMemory: ~Bool@
+): raw.ecs_entity_t

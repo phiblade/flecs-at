@@ -2,6 +2,7 @@ struct Body: mode: Int
 struct BodyError: entity: $flecs.Entity
 struct BrokenBody: entity: $flecs.Entity
 struct Fixture: calls: ~Int; recovered: ~Int; inner: ~$flecs.Entity
+struct Tick: mode: ~Int; calls: ~Int; releases: ~Int
 
 build := (e: $flecs.Entity, mode: Int): Void throws BrokenBody!, BodyError =>
     if mode == 1:
@@ -66,7 +67,7 @@ count := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackFailed, $flecs.Call
     n := ~Int@(@it.ctx)
     @n += 1
 
-exercise := (world: ~$flecs.World@, state: ~Fixture@): Bool throws
+exercise := (world: ~$flecs.World@, state: ~Fixture@, tickState: ~Tick@): Bool throws
         $flecs.ComponentAlignmentMismatch, $flecs.ComponentNotRegistered, $flecs.ComponentSizeMismatch,
         $flecs.EntityCreationFailed, $flecs.InvalidArgument, $flecs.InvalidComponentLayout,
         $flecs.InvalidEntity, $flecs.InvalidOperation, $flecs.InvalidRegistrationContext,
@@ -76,8 +77,9 @@ exercise := (world: ~$flecs.World@, state: ~Fixture@): Bool throws
         $flecs.WorldCreationFailed, $flecs.WorldCloseFailed =>
     entity := create(world, state)!
     if mode := environment.getenv("FLECS_AT_TEST_UNCAUGHT"):
-        bad: Body := {Int(2) if mode[0] == b"2" else Int(1)}
-        $flecs.set(world, entity, $flecs.component(Body), &bad)!
+        if mode[0] == b"1" or mode[0] == b"2":
+            bad: Body := {Int(2) if mode[0] == b"2" else Int(1)}
+            $flecs.set(world, entity, $flecs.component(Body), &bad)!
     if setBody(world, entity, 1)? != 1 or setBody(world, entity, 2)? != 2:
         return false
     if setBody(world, entity, 3)? != 0 or @state.recovered != 1:
@@ -118,15 +120,12 @@ exercise := (world: ~$flecs.World@, state: ~Fixture@): Bool throws
     failing := $flecs.systemFromDesc(world, &system)?
     updates: ~Int := 0
     cleanups: ~Int := 0
-    update: $flecs.SystemDesc := {
-        phase = $flecs.PostUpdate, ctx = &updates,
-        callback = (it: ~$flecs.Iterator@): Void => $flecs.deliverSystem(it, count)
-    }
+    update: $flecs.SystemDesc := {phase = $flecs.PostUpdate, ctx = &updates}
     cleanup: $flecs.SystemDesc := {
         phase = $flecs.OnStore, ctx = &cleanups,
         callback = (it: ~$flecs.Iterator@): Void => $flecs.deliverCallback(it, count)
     }
-    $flecs.systemFromDesc(world, &update)?
+    $flecs.onFallibleSystem(world, &update, count)!
     $flecs.systemFromDesc(world, &cleanup)?
     failed: ~Bool := false
     $flecs.progress(world, 0.01) !: $flecs.CallbackFailed: failed = true
@@ -134,7 +133,54 @@ exercise := (world: ~$flecs.World@, state: ~Fixture@): Bool throws
         return false
     $flecs.delete(world, failing)!
     $flecs.progress(world, 0.01)!
-    updates == 1 and cleanups == 2
+    unless updates == 1 and cleanups == 2:
+        return false
+
+    # A system can fail directly. Later updates skip that frame, cleanup still runs.
+    run := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackFailed, $flecs.CallbackPanic! =>
+        s := ~Tick@(@it.ctx)
+        @s.calls += @it.count
+        build(@it.entities[0], @s.mode) !:
+            BodyError: $flecs.CallbackFailed({"tick"})
+            BrokenBody: $flecs.CallbackPanic({"tick"})
+    release := (ptr: ~Void@): Void =>
+        s := ~Tick@(ptr)
+        @s.releases += 1
+    name := $flecs.named(world, "TickBodies")?
+    desc: $flecs.SystemDesc := {
+        entity = name,
+        phase = $flecs.OnUpdate,
+        query = {expr = "[in] Body"},
+        ctx = tickState,
+        ctx_free = release
+    }
+    handle := $flecs.onFallibleSystem(world, &desc, run)!
+    if handle != name or desc.callback != 0:
+        return false
+    missing := $flecs.onFallibleSystem(world, 0, run) !: $flecs.InvalidArgument: 0
+    duplicate := $flecs.onFallibleSystem(world, &desc, run) !: $flecs.InvalidOperation: 0
+    conflict := $flecs.onFallibleSystem(world, &system, run) !: $flecs.InvalidArgument: 0
+    if missing or duplicate or conflict or @tickState.releases:
+        return false
+    if mode := environment.getenv("FLECS_AT_TEST_UNCAUGHT"):
+        @tickState.mode = Int(2) if mode[0] == b"4" else Int(1)
+        $flecs.progress(world, 0.01)!
+    checked: ~Bool := false
+    panicked: ~Bool := false
+    @tickState.mode = 1
+    $flecs.progress(world, 0.01) !: $flecs.CallbackFailed: checked = true
+    @tickState.mode = 2
+    $flecs.progress(world, 0.01) !: $flecs.CallbackPanic: panicked = true
+    unless checked and panicked and @tickState.calls == 2 and updates == 1 and cleanups == 4:
+        return false
+    @tickState.mode = 0
+    $flecs.progress(world, 0.01)!
+    $flecs.delete(world, handle)!
+    expired := $flecs.onFallibleSystem(world, &desc, run) !: $flecs.InvalidEntity: 0
+    if expired or @tickState.releases != 1:
+        return false
+    $flecs.progress(world, 0.01)!
+    @tickState.calls == 3 and updates == 3 and cleanups == 6
 
 check := (): Bool throws
         $flecs.CallbackFailed, $flecs.CallbackPanic!, $flecs.ComponentAlignmentMismatch,
@@ -145,5 +191,7 @@ check := (): Bool throws
         $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory,
         $flecs.WorldCloseFailed, $flecs.WorldCreationFailed =>
     state: ~Fixture := {}
+    tick: ~Tick := {}
     world := $flecs.world()?
-    exercise(world, &state) !: *: $flecs.close(world)!
+    passed := exercise(world, &state, &tick) !: *: $flecs.close(world)!
+    passed and tick.releases == 1

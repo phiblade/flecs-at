@@ -5,6 +5,8 @@ entityNew: CInt := 3
 entityInit: CInt := 4
 queryInit: CInt := 5
 worldFini: CInt := 6
+systemInit: CInt := 7
+systemRollback: CInt := 8
 fail_native := (operation: CInt, code: CInt): Void
 
 attempt := (world: ~$flecs.raw.ecs_world_t@, component: $flecs.Component, code: CInt): Bool throws
@@ -61,15 +63,32 @@ creations := (world: ~$flecs.raw.ecs_world_t@): Bool throws
         $flecs.InvalidOperation: caught += 1
     caught == 3 and noCode and named == 0
 
+systems := (world: ~$flecs.World@): Bool throws
+        $flecs.CallbackPanic!, $flecs.CallbackFailed, $flecs.InvalidArgument, $flecs.InvalidEntity,
+        $flecs.InvalidOperation, $flecs.OperationFailed, $flecs.OutOfMemory =>
+    desc: $flecs.SystemDesc := {phase = $flecs.OnUpdate}
+    tick := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackPanic!, $flecs.CallbackFailed =>
+        return
+    fail_native(systemInit, 0)
+    stale := $flecs.onFallibleSystem(world, &desc, tick) !:
+        $flecs.OperationFailed: (e: $flecs.OperationFailed) =>
+            0 if e.code == 0 and $string.strcmp(e.operation, "ecs_system_init") == 0 else 1
+    fail_native(systemRollback, $flecs.raw.ECS_OUT_OF_MEMORY)
+    rolledBack := $flecs.onFallibleSystem(world, &desc, tick) !: $flecs.OutOfMemory: 0
+    retry := $flecs.onFallibleSystem(world, &desc, tick)!
+    stale == 0 and rolledBack == 0 and retry != 0
+
 checkWorld := (world: ~$flecs.raw.ecs_world_t@): Bool throws
+    $flecs.CallbackPanic!, $flecs.CallbackFailed, $flecs.InvalidEntity, $flecs.OperationFailed,
     $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
     $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidOperation,
     $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
     $flecs.InvalidRegistrationParameter, $flecs.OutOfMemory, $flecs.QueryCreationFailed,
     $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory =>
-    registrations(world)? and creations(world)?
+    registrations(world)? and creations(world)? and systems(world)!
 
 check := (): Bool throws
+    $flecs.InvalidEntity, $flecs.OperationFailed,
     $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
     $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidOperation,
     $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
@@ -81,7 +100,7 @@ check := (): Bool throws
     $flecs.world() ?:
         $flecs.WorldCreationFailed: caught = true
     world := $flecs.world()?
-    valid := checkWorld(world) ?:
+    valid := checkWorld(world) !:
         *: $flecs.close(world)!
     closing := $flecs.world()?
     fail_native(worldFini, 9003)

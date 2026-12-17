@@ -412,6 +412,42 @@ systemFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@): raw.
         }
     result
 
+# Keep the caller's query, phase and ctx. The binding owns only the callback.
+onFallibleSystem := (
+        world: ~raw.ecs_world_t@,
+        desc: raw.ecs_system_desc_t@,
+        action: callback.Action
+): raw.ecs_entity_t throws
+        callback.CallbackPanic!,
+        callback.CallbackFailed,
+        OperationFailed,
+        operations.InvalidArgument,
+        operations.InvalidEntity,
+        operations.InvalidOperation,
+        operations.OutOfMemory =>
+    if desc == 0 or action == 0:
+        throw operations.InvalidArgument{"onFallibleSystem"}
+    unless callback.flecs_at_system_callback_available(desc):
+        throw operations.InvalidArgument{"onFallibleSystem owns the callback"}
+    operations.attachCallbacks(world)?
+    if @desc.entity:
+        unless raw.ecs_is_alive(world, @desc.entity):
+            throw operations.InvalidEntity{@desc.entity}
+        if raw.ecs_system_get(world, @desc.entity):
+            throw operations.InvalidOperation{"entity already has a system"}
+    capture := operations.beginCreation(world, "ecs_system_init")?
+    memory: ~Bool := false
+    frame: ~callback.flecs_at_frame := {}
+    callback.flecs_at_begin(&frame, world, false)
+    id := callback.flecs_at_system(world, desc, action, &memory)
+    callback.flecs_at_finish(&frame)!
+    if memory:
+        throw operations.OutOfMemory{"system callback"}
+    if id == 0:
+        code := operations.failureCode("ecs_system_init", operations.lastCode(capture))?
+        throw OperationFailed{"ecs_system_init", code}
+    id
+
 systemUpdate := (
         world: ~raw.ecs_world_t@,
         system: raw.ecs_entity_t,

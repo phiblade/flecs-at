@@ -2,7 +2,10 @@
 
 /* Fail one matching call in At's translation unit. The SDK still uses its
    real functions. Seed a stale error to check that callers clear it first. */
-enum operation { none, component_init, world_init, entity_new, entity_init, query_init, world_fini };
+enum operation {
+    none, component_init, world_init, entity_new, entity_init, query_init, world_fini,
+    system_init, system_rollback
+};
 static enum operation next_call;
 static int next_error;
 
@@ -42,6 +45,16 @@ ecs_entity_t test_entity_init(ecs_world_t *world, const ecs_entity_desc_t *desc)
 ecs_query_t *test_query_init(ecs_world_t *world, const ecs_query_desc_t *desc) {
     if (should_fail(query_init)) return NULL;
     return ecs_query_init(world, desc);
+}
+
+ecs_entity_t test_system_init(ecs_world_t *world, const ecs_system_desc_t *desc) {
+    if (should_fail(system_init)) return 0;
+    if (should_fail(system_rollback)) {
+        /* Flecs can destroy a partially initialized system before returning. */
+        desc->callback_ctx_free(desc->callback_ctx);
+        return 0;
+    }
+    return ecs_system_init(world, desc);
 }
 
 int test_fini(ecs_world_t *world) {

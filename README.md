@@ -109,6 +109,31 @@ Use `onEvent(world, event, &desc)?` to register a single-event observer. Build w
 
 Call `$flecs.enableMonitor(world)?` during startup to collect Flecs statistics and serve the read-only Explorer API on loopback port 27750. The native Flecs build needs its Stats and REST addons. The world services requests as it progresses and closes the server on shutdown.
 
+## Fallible systems
+
+Pass a single throwing action to `onFallibleSystem(world, &desc, action)!`. It returns the system entity. For example, given a registered `Lifetime` component with a writable `seconds` field, this system counts down once per frame.
+
+```text
+tick := (it: ~$flecs.Iterator@): Void throws $flecs.CallbackPanic!, $flecs.CallbackFailed =>
+    data := $flecs.mutableField(it, Lifetime, 0) ?: _: $flecs.CallbackFailed({"read lifetime"})
+    timers := ~Lifetime@(data)
+    for i from 0 to @it.count:
+        timers[i].seconds -= @it.delta_time
+
+desc: $flecs.SystemDesc := {
+    entity = $flecs.named(world, "TickTimers")?,
+    phase = $flecs.OnUpdate,
+    query = {expr = "[inout] Lifetime"}
+}
+system := $flecs.onFallibleSystem(world, &desc, tick)!
+```
+
+Leave the descriptor’s callback empty. The binding copies the descriptor and stores the action separately from your `ctx` and `ctx_free`. Flecs releases the action when you delete the system or close the world. A conflicting callback raises `InvalidArgument`. An entity that already has a system raises `InvalidOperation`.
+
+The action runs once per matching batch. A checked failure or panic reaches `progress(world, dt)!` with its cause intact. Later fallible systems skip that frame. The next call starts fresh. Worker actions already in flight can finish.
+
+For an existing native callback, `deliverSystem(it, action)` provides the same behavior. Cleanup systems that must run after a failure can keep using `systemFromDesc` with a callback that calls `deliverCallback(it, action)`.
+
 ## Observer failures
 
 Register an At observer that can fail with `onFallibleEvent`. Its action may handle a problem locally or wrap it as `CallbackFailed` or `CallbackPanic!`. The wrapper keeps the original exception as its cause. Use a string literal for the operation so it stays valid after the callback returns.
@@ -124,7 +149,5 @@ $flecs.onFallibleEvent(world, flecs.OnSet, &desc, buildBody)!
 ```
 
 The binding supplies the C callback and preserves your descriptor’s `ctx`. For a native iterator callback you already own, `deliverCallback(it, action)` uses the same delivery mechanism. An immediate `set(...)!` delivers the first failure from that write. A queued write delivers it at the flush, for example `endReadonly(world)!` or `progress(world, dt)!`. Component writes can already have taken effect when the caller handles the failure. Nested calls have their own failure scope.
-
-Use `deliverSystem(it, action)` for a scheduled update that should skip its work after the current Flecs call has recorded a failure. The next call starts fresh. Cleanup systems can use `deliverCallback(it, action)` to run even after a failure. Worker actions already in flight can finish.
 
 The [API table](API.md) marks the operations that collect callback failures with `!`. For a raw or unmarked operation that may run your observer, call `takeCallbackFailure(world)!` immediately afterward. Worlds opened through the binding support this automatically. Call `attachCallbacks(world)?` once during setup for a world supplied by a native host. Drain pending failures before raw world teardown.

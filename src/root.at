@@ -387,6 +387,7 @@ alias newStage = calls.newStage
 alias stripGeneration = raw.ecs_strip_generation
 alias systemGet = raw.ecs_system_get
 alias systemFromDesc = calls.systemFromDesc
+alias onFallibleSystem = calls.onFallibleSystem
 alias systemSetGroup = raw.ecs_system_set_group
 alias systemUpdate = calls.systemUpdate
 alias tableAddId = calls.tableAddId
