@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Only re-stage files whose entire contents were already staged.
+git diff --cached --name-only --diff-filter=ACMR -z -- '*.at' |
+while IFS= read -r -d '' path; do
+    [[ -f "$path" && ! -L "$path" ]] || continue
+    if git --literal-pathspecs diff --quiet -- "$path"; then
+        pat "./$path"
+        git --literal-pathspecs add -- "$path"
+    else
+        # Check the staged version without disturbing unstaged edits.
+        (
+            tmp=$(mktemp -d)
+            trap 'rm -f "$tmp/staged.at" && rmdir "$tmp"' EXIT
+            git show ":$path" > "$tmp/staged.at"
+            pat --check "$tmp/staged.at" || {
+                echo "Format and re-stage the selected changes in $path before committing." >&2
+                exit 1
+            }
+        )
+    fi
+done

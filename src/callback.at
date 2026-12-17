@@ -1,5 +1,7 @@
 header "flecs_at/callback.h"
 
+import * as raw from "./raw"
+
 struct CallbackFailed: operation: CChar@
 struct CallbackPanic: operation: CChar@
 alias Action = (~raw.ecs_iter_t@): Void throws CallbackPanic!, CallbackFailed
@@ -14,9 +16,17 @@ flecs_at_take := (world: raw.ecs_world_t@): Void throws CallbackPanic!, Callback
 
 flecs_at_callback_available := (desc: raw.ecs_observer_desc_t@): Bool
 flecs_at_observe := (
-        world: ~raw.ecs_world_t@,
-        event: raw.ecs_entity_t,
-        desc: raw.ecs_observer_desc_t@,
-        action: Action,
-        outOfMemory: ~Bool@
+    world: ~raw.ecs_world_t@,
+    event: raw.ecs_entity_t,
+    desc: raw.ecs_observer_desc_t@,
+    action: Action,
+    outOfMemory: ~Bool@
+): raw.ecs_entity_t
+
+flecs_at_system_callback_available := (desc: raw.ecs_system_desc_t@): Bool
+flecs_at_system := (
+    world: ~raw.ecs_world_t@,
+    desc: raw.ecs_system_desc_t@,
+    action: Action,
+    outOfMemory: ~Bool@
 ): raw.ecs_entity_t

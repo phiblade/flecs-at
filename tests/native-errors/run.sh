@@ -6,7 +6,7 @@ ${CC:-cc} -std=c11 $(pkg-config --cflags flecs) -c inject.c -o bin/inject.o
 set -- --cc-arg -I../../include --package test src --package binding ../../src --dep test flecs binding
 for flag in $(pkg-config --cflags flecs); do set -- "$@" --cc-arg "$flag"; done
 for flag in $(pkg-config --libs flecs); do set -- "$@" --link-arg "$flag"; done
-for call in component_init init new entity_init query_init fini; do
+for call in component_init init new entity_init query_init system_init fini; do
     set -- "$@" --cc-arg "-Decs_$call=test_$call"
 done
 for profile in --debug --release; do

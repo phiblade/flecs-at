@@ -1,4 +1,7 @@
-alias World = $flecs.World
+import * as flecs from "flecs"
+import * as schema from "flecs/schema"
+
+alias World = flecs.World
 
 struct Counter:
     value: I64
@@ -6,33 +9,37 @@ struct Counter:
 initial: ~Counter := {7}
 
 definitions := (world: ~World@): Bool throws
-    $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
-    $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidEntity,
-    $flecs.InvalidOperation, $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
-    $flecs.InvalidRegistrationParameter, $flecs.MissingComponent, $flecs.OutOfMemory,
-    $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory,
-    $flecs.schema.SchemaError, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
-    counter := $flecs.schema.define(world, Counter, &initial, 0)?
-    $flecs.schema.member(world, counter, "value", $flecs.I64Id, 0)?
-    $flecs.schema.member(world, counter, "value", $flecs.I64Id, 0)?
-    changed := $flecs.schema.member(world, counter, "value", $flecs.U32Id, 0) ?:
-        $flecs.schema.SchemaError: 0
-    counters := $flecs.schema.vector(world, "Counters", counter)?
-    same := $flecs.schema.vector(world, "Counters", counter)?
-    conflict := $flecs.schema.vector(world, "Counters", $flecs.I64Id) ?:
-        $flecs.schema.SchemaError: 0
-    entity := $flecs.entity(world)?
-    $flecs.add(world, entity, counter)!
-    c := Counter@($flecs.require(world, entity, $flecs.component(Counter))?)
+    flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
+    flecs.ComponentSizeMismatch, flecs.EntityCreationFailed, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
+    schema.SchemaError
+=>
+    counter := schema.define(world, Counter, &initial, 0)?
+    schema.member(world, counter, "value", flecs.I64Id, 0)?
+    schema.member(world, counter, "value", flecs.I64Id, 0)?
+    changed := schema.member(world, counter, "value", flecs.U32Id, 0) ?:
+        schema.SchemaError: 0
+    counters := schema.vector(world, "Counters", counter)?
+    same := schema.vector(world, "Counters", counter)?
+    conflict := schema.vector(world, "Counters", flecs.I64Id) ?:
+        schema.SchemaError: 0
+    entity := flecs.entity(world)?
+    flecs.add(world, entity, counter)!
+    c := Counter@(flecs.require(world, entity, flecs.component(Counter))?)
     @c.value == 7 and changed == 0 and same == counters and conflict == 0
 
 check := (): Bool throws
-    $flecs.ComponentAlignmentMismatch, $flecs.ComponentSizeMismatch, $flecs.EntityCreationFailed,
-    $flecs.InvalidArgument, $flecs.InvalidComponentLayout, $flecs.InvalidEntity,
-    $flecs.InvalidOperation, $flecs.InvalidRegistrationContext, $flecs.InvalidRegistrationName,
-    $flecs.InvalidRegistrationParameter, $flecs.MissingComponent, $flecs.OutOfMemory,
-    $flecs.RegistrationFailed, $flecs.RegistrationNameInUse, $flecs.RegistrationOutOfMemory,
-    $flecs.WorldCloseFailed, $flecs.WorldCreationFailed, $flecs.schema.SchemaError, $flecs.CallbackFailed, $flecs.CallbackPanic! =>
-    world := $flecs.world()?
+    flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
+    flecs.ComponentSizeMismatch, flecs.EntityCreationFailed, flecs.InvalidArgument,
+    flecs.InvalidComponentLayout, flecs.InvalidEntity, flecs.InvalidOperation,
+    flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
+    flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OutOfMemory,
+    flecs.RegistrationFailed, flecs.RegistrationNameInUse, flecs.RegistrationOutOfMemory,
+    flecs.WorldCloseFailed, flecs.WorldCreationFailed, schema.SchemaError
+=>
+    world := flecs.world()?
     definitions(world) !:
-        *: $flecs.close(world)!
+        *: flecs.close(world)!

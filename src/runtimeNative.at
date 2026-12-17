@@ -1,2 +1,5 @@
 header "flecs_at/monitor.h"
+
+import * as raw from "./raw"
+
 flecs_at_monitor := (world: ~raw.ecs_world_t@): Bool

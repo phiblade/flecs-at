@@ -1,1 +1,8 @@
+import * as checks from "./checks"
+import * as delivery from "./delivery"
+import * as observers from "./observers"
+import * as schemaCheck from "./schemaCheck"
+import * as surface from "./surface"
+import * as typed from "./typed"
+
 0 if delivery.check()! and typed.check()! and observers.check()! and checks.check()! and surface.check()! and schemaCheck.check()! else 1

@@ -164,16 +164,35 @@ static inline void flecs_at_deliver_system(ecs_iter_t *it, flecs_at_action actio
 typedef struct {
     flecs_at_action action;
     bool installing, released;
-} flecs_at_observer_action;
+} flecs_at_action_ctx;
+
+static inline flecs_at_action_ctx *flecs_at_new_action(
+    flecs_at_action action, bool *out_of_memory)
+{
+    flecs_at_action_ctx *ctx = ecs_os_calloc_t(flecs_at_action_ctx);
+    if (!ctx) {
+        *out_of_memory = true;
+        return NULL;
+    }
+    ctx->action = action;
+    ctx->installing = true;
+    return ctx;
+}
 
 static inline void flecs_at_free_action(void *ptr) {
-    flecs_at_observer_action *ctx = ptr;
+    flecs_at_action_ctx *ctx = ptr;
     if (ctx->installing) ctx->released = true;
     else ecs_os_free(ctx);
 }
 
+static inline ecs_entity_t flecs_at_finish_install(flecs_at_action_ctx *ctx, ecs_entity_t id) {
+    ctx->installing = false;
+    if (!id || ctx->released) ecs_os_free(ctx);
+    return id;
+}
+
 static inline void flecs_at_observer_callback(ecs_iter_t *it) {
-    flecs_at_observer_action *ctx = it->callback_ctx;
+    flecs_at_action_ctx *ctx = it->callback_ctx;
     flecs_at_deliver(it, ctx->action);
 }
 
@@ -184,22 +203,35 @@ static inline bool flecs_at_callback_available(const ecs_observer_desc_t *desc) 
 static inline ecs_entity_t flecs_at_observe(ecs_world_t *world, ecs_entity_t event,
     const ecs_observer_desc_t *desc, flecs_at_action action, bool *out_of_memory)
 {
-    flecs_at_observer_action *ctx = ecs_os_calloc_t(flecs_at_observer_action);
-    if (!ctx) {
-        *out_of_memory = true;
-        return 0;
-    }
-    ctx->action = action;
-    ctx->installing = true;
+    flecs_at_action_ctx *ctx = flecs_at_new_action(action, out_of_memory);
+    if (!ctx) return 0;
     ecs_observer_desc_t copy = *desc;
     memset(copy.events, 0, sizeof copy.events);
     copy.events[0] = event;
     copy.callback = flecs_at_observer_callback;
     copy.callback_ctx = ctx;
     copy.callback_ctx_free = flecs_at_free_action;
-    ecs_entity_t id = ecs_observer_init(world, &copy);
-    ctx->installing = false;
-    if (!id || ctx->released) ecs_os_free(ctx);
-    return id;
+    return flecs_at_finish_install(ctx, ecs_observer_init(world, &copy));
+}
+
+static inline void flecs_at_system_callback(ecs_iter_t *it) {
+    flecs_at_action_ctx *ctx = it->callback_ctx;
+    flecs_at_deliver_system(it, ctx->action);
+}
+
+static inline bool flecs_at_system_callback_available(const ecs_system_desc_t *desc) {
+    return !desc->callback && !desc->callback_ctx && !desc->callback_ctx_free && !desc->run;
+}
+
+static inline ecs_entity_t flecs_at_system(ecs_world_t *world,
+    const ecs_system_desc_t *desc, flecs_at_action action, bool *out_of_memory)
+{
+    flecs_at_action_ctx *ctx = flecs_at_new_action(action, out_of_memory);
+    if (!ctx) return 0;
+    ecs_system_desc_t copy = *desc;
+    copy.callback = flecs_at_system_callback;
+    copy.callback_ctx = ctx;
+    copy.callback_ctx_free = flecs_at_free_action;
+    return flecs_at_finish_install(ctx, ecs_system_init(world, &copy));
 }
 #endif

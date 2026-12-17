@@ -1,6 +1,6 @@
 # Flecs API in At
 
-Import `flecs` to use these functions and types. Each row identifies the underlying operation in the pinned Flecs SDK. The C preconditions for live handles, callback lifetimes, stages, thread affinity, and table locks still apply. Operations marked `!` deliver escaping observer failures to their callers. See [callback delivery](README.md#observer-failures) for the checked and panic contracts. [Native API documentation](https://www.flecs.dev/flecs/group__c.html)
+Import `flecs` to use these functions and types. Each row identifies the underlying operation in the pinned Flecs SDK. The C preconditions for live handles, callback lifetimes, stages, thread affinity, and table locks still apply. Operations marked `!` deliver escaping callback failures to their callers. See [fallible systems](README.md#fallible-systems) and [observer failures](README.md#observer-failures) for the checked and panic contracts. [Native API documentation](https://www.flecs.dev/flecs/group__c.html)
 
 Handles and arrays returned by lookups and iteration borrow Flecs storage. Complete an iterator or release it once with `closeIterator` on early exit. `cursor` and `closeCursor` track that distinction for query iteration. Pass strings returned by the allocating string operations to `freeString` to use Flecs’ configured allocator. Lookup names and symbols are borrowed.
 
@@ -228,7 +228,7 @@ Size-sensitive component access takes a type argument to derive the native size.
 | `ecs_stage_new` | `newStage?` | Owned stage. Release with `closeStage`. |
 | `ecs_strip_generation` | `stripGeneration` | The entity ID without the generation count. |
 | `ecs_system_get` | `systemGet` | Borrowed system pointer or null. |
-| `ecs_system_init` | `systemFromDesc?` | The system entity. |
+| `ecs_system_init` | `systemFromDesc?` | The system entity. Use `flecs.system(world, &desc, action)!` to register a throwing `CallbackAction`. |
 | `ecs_system_set_group` | `systemSetGroup` | Performs the operation. |
 | `ecs_system_update` | `systemUpdate?` | The system entity, or 0 if the operation failed. |
 | `ecs_table_add_id` | `tableAddId?` | The resulting table. |

@@ -1,3 +1,13 @@
+import * as stdlib from "stdlib"
+import * as string from "string"
+
+import * as callback from "./callback"
+import * as dispatch from "./dispatch"
+import * as native_heap from "./native_heap"
+import * as operations from "./operations"
+import * as raw from "./raw"
+import * as registration from "./registration"
+
 alias World = raw.ecs_world_t
 alias Entity = raw.ecs_entity_t
 alias Bytes = ~U8@
@@ -21,7 +31,7 @@ validName := (name: CChar@): Bool =>
     if name == 0 or name[0] == 0 or (name[0] >= 48 and name[0] <= 57):
         false
     else:
-        $string.strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == $string.strlen(name)
+        string.strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == string.strlen(name)
 
 validLayout := (c: Component): Bool =>
     fits := c.size > 0 and c.size <= 2147483647
@@ -37,8 +47,9 @@ componentId := (world: World@, c: Component): Entity =>
         id if info != 0 and @info.size == c.size and @info.alignment == c.alignment
 
 lookupRegistration := (world: World@, name: CChar@): Entity throws
-        registration.InvalidRegistrationContext,
-        registration.InvalidRegistrationName =>
+    registration.InvalidRegistrationContext,
+    registration.InvalidRegistrationName
+=>
     if world == 0:
         throw registration.InvalidRegistrationContext{"null world"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world):
@@ -51,11 +62,12 @@ lookupRegistration := (world: World@, name: CChar@): Entity throws
 
 # Reserve the ID first so rollback only ever deletes our own entity.
 namedEntity := (world: ~World@, name: CChar@, low: Bool): Entity throws
-        registration.InvalidRegistrationContext,
-        registration.InvalidRegistrationParameter,
-        registration.RegistrationFailed,
-        registration.RegistrationNameInUse,
-        registration.RegistrationOutOfMemory =>
+    registration.InvalidRegistrationContext,
+    registration.InvalidRegistrationParameter,
+    registration.RegistrationFailed,
+    registration.RegistrationNameInUse,
+    registration.RegistrationOutOfMemory
+=>
     raw.ecs_log_last_error()
     id := raw.ecs_new_low_id(world) if low else raw.ecs_new(world)
     if id == 0:
@@ -69,9 +81,10 @@ namedEntity := (world: ~World@, name: CChar@, low: Bool): Entity throws
     id
 
 checkedLayout := (world: World@, existing: Entity, c: Component): Entity throws
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.RegistrationNameInUse =>
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.RegistrationNameInUse
+=>
     info := raw.ecs_get_type_info(world, existing)
     if info == 0:
         throw registration.RegistrationNameInUse{registration.snapshot(c.name), 0}
@@ -86,15 +99,16 @@ checkedLayout := (world: World@, existing: Entity, c: Component): Entity throws
     existing
 
 register := (world: ~World@, c: Component): Entity throws
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationContext,
-        registration.InvalidRegistrationName,
-        registration.InvalidRegistrationParameter,
-        registration.RegistrationFailed,
-        registration.RegistrationNameInUse,
-        registration.RegistrationOutOfMemory =>
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationContext,
+    registration.InvalidRegistrationName,
+    registration.InvalidRegistrationParameter,
+    registration.RegistrationFailed,
+    registration.RegistrationNameInUse,
+    registration.RegistrationOutOfMemory
+=>
     existing := lookupRegistration(world, c.name)?
     unless validLayout(c):
         throw registration.InvalidComponentLayout{c.size, c.alignment}
@@ -115,13 +129,14 @@ register := (world: ~World@, c: Component): Entity throws
         component
 
 lookupComponent := (world: World@, entity: Entity, c: Component): Entity throws
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     if world == 0:
         throw operations.InvalidArgument{"component access requires a world"}
     if entity == 0 or not raw.ecs_is_alive(world, entity):
@@ -134,17 +149,18 @@ lookupComponent := (world: World@, entity: Entity, c: Component): Entity throws
     checkedLayout(world, id, c)? if id != 0
 
 set := (world: ~World@, entity: Entity, c: Component, value: Void@): Entity throws
-        callback.CallbackPanic!,
-        callback.CallbackFailed,
-        operations.ComponentNotRegistered,
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.InvalidOperation,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    operations.ComponentNotRegistered,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     if value == 0:
         throw operations.InvalidArgument{"ecs_set_id requires a value"}
     id := lookupComponent(world, entity, c)?
@@ -157,41 +173,44 @@ set := (world: ~World@, entity: Entity, c: Component, value: Void@): Entity thro
 
 # Each field is a component value. Apply writes in order and propagate the first failure.
 setAll := (world: ~World@, entity: Entity, fields: Structure): Entity throws
-        callback.CallbackPanic!,
-        callback.CallbackFailed,
-        operations.ComponentNotRegistered,
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.InvalidOperation,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    operations.ComponentNotRegistered,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     for field in fieldsof(fields):
         set(world, entity, component(typeof(field)), &field)!
     entity
 
 get := (world: World@, entity: Entity, c: Component): Void@ throws
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     id := lookupComponent(world, entity, c)?
     raw.ecs_get_id(world, entity, id) if id != 0
 
 require := (world: World@, entity: Entity, c: Component): Void@ throws
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.MissingComponent,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.MissingComponent,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     value := get(world, entity, c)?
     if value == 0:
         throw operations.MissingComponent{entity, registration.snapshot(c.name)}
@@ -199,24 +218,26 @@ require := (world: World@, entity: Entity, c: Component): Void@ throws
 
 # The same type selects the Flecs component and the borrowed pointer type.
 findComponent := (world: World@, entity: Entity, T: Type) throws
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     T@(get(world, entity, component(T))?)
 
 requireComponent := (world: World@, entity: Entity, T: Type) throws
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.MissingComponent,
-        registration.ComponentAlignmentMismatch,
-        registration.ComponentSizeMismatch,
-        registration.InvalidComponentLayout,
-        registration.InvalidRegistrationName,
-        registration.RegistrationNameInUse =>
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.MissingComponent,
+    registration.ComponentAlignmentMismatch,
+    registration.ComponentSizeMismatch,
+    registration.InvalidComponentLayout,
+    registration.InvalidRegistrationName,
+    registration.RegistrationNameInUse
+=>
     T@(require(world, entity, component(T))?)
 
 # Resolve the query once per table. The callback borrows its row and field pointers.
@@ -239,7 +260,7 @@ field := (row: Row@, c: Component, writing: Bool): ~Void@ =>
         while result == 0 and i < @row.count:
             column := @row.columns[i]
             if (not writing or column.writable) and column.component.size == c.size and column.component.alignment == c.alignment:
-                if column.component.name == c.name or $string.strcmp(column.component.name, c.name) == 0:
+                if column.component.name == c.name or string.strcmp(column.component.name, c.name) == 0:
                     result = column.data + @row.offset * c.size
             i += 1
     result
@@ -277,7 +298,7 @@ dispatchRows := (it: ~raw.ecs_iter_t@): Void =>
                 data,
                 not raw.ecs_field_is_readonly(it, slot)
             }
-            $string.memcpy(&batch.columns[i], &column, CSize(sizeof(Column)))
+            string.memcpy(&batch.columns[i], &column, CSize(sizeof(Column)))
         i += 1
     if ok:
         context := ContextPtr(@it.ctx)
@@ -289,7 +310,7 @@ release := (context: ~Void@): Void =>
     # An unsuccessful ecs_system_init may already have called this destructor.
     state := ContextPtr(context)
     if @state.installed:
-        $stdlib.free(context)
+        stdlib.free(context)
 
 # Build Flecs DSL from resolved numeric IDs. Each term fits 40 bytes including
 # its access mode, 20 decimal digits, "(self)", separator, and terminator.
@@ -300,10 +321,10 @@ appendId := (out: ~CChar@, id: Entity): I64 =>
     n + 1
 
 queryText := (
-        world: World@,
-        terms: Term@,
-        count: I64,
-        out: ~CChar@
+    world: World@,
+    terms: Term@,
+    count: I64,
+    out: ~CChar@
 ): CChar@ throws registration.InvalidSystemTerms =>
     end: ~I64 := 0
     for i from 0 to count:
@@ -315,30 +336,31 @@ queryText := (
                           raw.EcsSparse) or raw.ecs_has_id(world, id, raw.EcsDontFragment):
             throw registration.InvalidSystemTerms{"system requires dense components"}
         for j from 0 to i:
-            if $string.strcmp(c.name, terms[j].component.name) == 0:
+            if string.strcmp(c.name, terms[j].component.name) == 0:
                 throw registration.InvalidSystemTerms{"duplicate component"}
         if i != 0:
             out[end] = CChar(44)
             end += 1
         if terms[i].writable:
-            $string.strcpy(out + end, "[inout] #")
+            string.strcpy(out + end, "[inout] #")
             end += 9
         else:
-            $string.strcpy(out + end, "[in] #")
+            string.strcpy(out + end, "[in] #")
             end += 6
         end += appendId(out + end, id)
-        $string.strcpy(out + end, "(self)")
+        string.strcpy(out + end, "(self)")
         end += 6
     out
 
 onEach := (world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each): Entity throws
-        registration.InvalidRegistrationContext,
-        registration.InvalidRegistrationName,
-        registration.InvalidRegistrationParameter,
-        registration.InvalidSystemTerms,
-        registration.RegistrationFailed,
-        registration.RegistrationNameInUse,
-        registration.RegistrationOutOfMemory =>
+    registration.InvalidRegistrationContext,
+    registration.InvalidRegistrationName,
+    registration.InvalidRegistrationParameter,
+    registration.InvalidSystemTerms,
+    registration.RegistrationFailed,
+    registration.RegistrationNameInUse,
+    registration.RegistrationOutOfMemory
+=>
     existing := lookupRegistration(world, name)?
     if existing != 0:
         throw registration.RegistrationNameInUse{registration.snapshot(name), 0}
@@ -367,7 +389,7 @@ onEach := (world: ~World@, name: CChar@, terms: Term@, count: I64, action: Each)
         code := raw.ecs_log_last_error()
         if raw.ecs_is_alive(world, entity):
             raw.ecs_delete(world, entity)
-        $stdlib.free(ctx)
+        stdlib.free(ctx)
         registration.nativeFailure("ecs_system_init", name, code)?
     @ctx.installed = true
     system

@@ -1,6 +1,9 @@
+import * as stdlib from "stdlib"
+import * as string from "string"
+
 # Keep libc allocation and the initializer copy at the allocator boundary.
 allocate := <T>(value: T): ~T@ =>
-    ptr := ~T@($stdlib.malloc(CSize(sizeof(T))))
+    ptr := stdlib.alloc<T>(1)
     if ptr != 0:
-        $string.memcpy(ptr, &value, CSize(sizeof(T)))
+        string.memcpy(ptr, &value, CSize(sizeof(T)))
     ptr
