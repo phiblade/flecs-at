@@ -1,3 +1,17 @@
+import * as access from "./access"
+import * as callback from "./callback"
+import * as calls from "./calls"
+import * as dispatch from "./dispatch"
+import * as each from "./each"
+import * as flags from "./flags"
+import * as memory from "./memory"
+import * as metaNative from "./metaNative"
+import * as monitor from "./monitor"
+import * as observe from "./observe"
+import * as operations from "./operations"
+import * as raw from "./raw"
+import * as registration from "./registration"
+
 alias Vector = metaNative.ecs_vec_t
 alias world = operations.world
 alias close = operations.close

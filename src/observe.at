@@ -1,14 +1,21 @@
+import * as callback from "./callback"
+import * as calls from "./calls"
+import * as observerNative from "./observerNative"
+import * as operations from "./operations"
+import * as raw from "./raw"
+
 # Register a descriptor for one Flecs event. Keeps query, callback and context intact.
 onEvent := (
-        world: ~raw.ecs_world_t@,
-        event: raw.ecs_entity_t,
-        desc: ~raw.ecs_observer_desc_t@
+    world: ~raw.ecs_world_t@,
+    event: raw.ecs_entity_t,
+    desc: ~raw.ecs_observer_desc_t@
 ): raw.ecs_entity_t throws
-        calls.OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    calls.OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if world == 0 or desc == 0 or event == 0:
         throw operations.InvalidArgument{"onEvent"}
     unless raw.ecs_is_alive(world, event):
@@ -17,18 +24,19 @@ onEvent := (
     calls.observerFromDesc(world, desc)?
 
 onFallibleEvent := (
-        world: ~raw.ecs_world_t@,
-        event: raw.ecs_entity_t,
-        desc: raw.ecs_observer_desc_t@,
-        action: callback.Action
+    world: ~raw.ecs_world_t@,
+    event: raw.ecs_entity_t,
+    desc: raw.ecs_observer_desc_t@,
+    action: callback.Action
 ): raw.ecs_entity_t throws
-        callback.CallbackPanic!,
-        callback.CallbackFailed,
-        calls.OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    calls.OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0 or event == 0 or action == 0:
         throw operations.InvalidArgument{"onFallibleEvent"}
     operations.attachCallbacks(world)?

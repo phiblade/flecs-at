@@ -1,12 +1,17 @@
+import * as callback from "./callback"
+import * as flags from "./flags"
+import * as operations from "./operations"
+import * as raw from "./raw"
+
 # Flecs only exposes a shared last-error slot. Capture it for descriptor setup
 # on the owning world, following the same rule as register() and query().
 struct OperationFailed: operation: CChar@; code: CInt
 
 clone := (
-        world: ~raw.ecs_world_t@,
-        dst: raw.ecs_entity_t,
-        src: raw.ecs_entity_t,
-        copyValue: CBool
+    world: ~raw.ecs_world_t@,
+    dst: raw.ecs_entity_t,
+    src: raw.ecs_entity_t,
+    copyValue: CBool
 ): raw.ecs_entity_t throws OperationFailed, operations.InvalidArgument, operations.InvalidEntity =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_clone"}
@@ -18,13 +23,14 @@ clone := (
     result
 
 componentFromDesc := (
-        world: ~raw.ecs_world_t@,
-        desc: raw.ecs_component_desc_t@
+    world: ~raw.ecs_world_t@,
+    desc: raw.ecs_component_desc_t@
 ): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_component_init"}
     capture := operations.beginCreation(world, "ecs_component_init")?
@@ -37,10 +43,11 @@ componentFromDesc := (
     result
 
 entityFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_entity_desc_t@): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_entity_init"}
     capture := operations.beginCreation(world, "ecs_entity_init")?
@@ -53,8 +60,8 @@ entityFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_entity_desc_t@): raw.
     result
 
 entityString := (
-        world: raw.ecs_world_t@,
-        entity: raw.ecs_entity_t
+    world: raw.ecs_world_t@,
+    entity: raw.ecs_entity_t
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_entity_str"}
@@ -64,11 +71,11 @@ entityString := (
     result
 
 entityPath := (
-        world: raw.ecs_world_t@,
-        parent: raw.ecs_entity_t,
-        child: raw.ecs_entity_t,
-        sep: CChar@,
-        prefix: CChar@
+    world: raw.ecs_world_t@,
+    parent: raw.ecs_entity_t,
+    child: raw.ecs_entity_t,
+    sep: CChar@,
+    prefix: CChar@
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_get_path_w_sep"}
@@ -78,8 +85,8 @@ entityPath := (
     result
 
 parseId := (
-        world: raw.ecs_world_t@,
-        expr: CChar@
+    world: raw.ecs_world_t@,
+    expr: CChar@
 ): raw.ecs_id_t throws operations.InvalidArgument =>
     if world == 0 or expr == 0:
         throw operations.InvalidArgument{"ecs_id_from_str"}
@@ -89,8 +96,8 @@ parseId := (
     result
 
 idString := (
-        world: raw.ecs_world_t@,
-        component: raw.ecs_id_t
+    world: raw.ecs_world_t@,
+    component: raw.ecs_id_t
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_id_str"}
@@ -100,10 +107,11 @@ idString := (
     result
 
 worldWithArgs := (argc: CInt, argv: ~CChar~@@): ~raw.ecs_world_t@ throws
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory,
-        operations.WorldCreationFailed =>
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory,
+    operations.WorldCreationFailed
+=>
     if argc < 0 or (argc > 0 and argv == 0):
         throw operations.InvalidArgument{"ecs_init_w_args"}
     raw.ecs_log_last_error()
@@ -118,10 +126,11 @@ worldWithArgs := (argc: CInt, argv: ~CChar~@@): ~raw.ecs_world_t@ throws
     result
 
 insertValues := (world: ~raw.ecs_world_t@, values: raw.ecs_value_t@): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if values == 0:
         throw operations.InvalidArgument{"ecs_insert_w_values"}
     capture := operations.beginCreation(world, "ecs_insert_w_values")?
@@ -134,10 +143,11 @@ insertValues := (world: ~raw.ecs_world_t@, values: raw.ecs_value_t@): raw.ecs_en
     result
 
 minimalWorld := (): ~raw.ecs_world_t@ throws
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory,
-        operations.WorldCreationFailed =>
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory,
+    operations.WorldCreationFailed
+=>
     raw.ecs_log_last_error()
     result := raw.ecs_mini()
     if result == 0:
@@ -150,8 +160,9 @@ minimalWorld := (): ~raw.ecs_world_t@ throws
     result
 
 newLowId := (world: ~raw.ecs_world_t@): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument =>
+    OperationFailed,
+    operations.InvalidArgument
+=>
     if world == 0:
         throw operations.InvalidArgument{"ecs_new_low_id"}
     result := raw.ecs_new_low_id(world)
@@ -160,8 +171,8 @@ newLowId := (world: ~raw.ecs_world_t@): raw.ecs_entity_t throws
     result
 
 entityWithId := (
-        world: ~raw.ecs_world_t@,
-        component: raw.ecs_id_t
+    world: ~raw.ecs_world_t@,
+    component: raw.ecs_id_t
 ): raw.ecs_entity_t throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_new_w_id"}
@@ -171,9 +182,9 @@ entityWithId := (
     result
 
 entityWithParent := (
-        world: ~raw.ecs_world_t@,
-        parent: raw.ecs_entity_t,
-        name: CChar@
+    world: ~raw.ecs_world_t@,
+    parent: raw.ecs_entity_t,
+    name: CChar@
 ): raw.ecs_entity_t throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_new_w_parent"}
@@ -183,8 +194,8 @@ entityWithParent := (
     result
 
 entityWithTable := (
-        world: ~raw.ecs_world_t@,
-        table: ~raw.ecs_table_t@
+    world: ~raw.ecs_world_t@,
+    table: ~raw.ecs_table_t@
 ): raw.ecs_entity_t throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_new_w_table"}
@@ -194,13 +205,14 @@ entityWithTable := (
     result
 
 observerFromDesc := (
-        world: ~raw.ecs_world_t@,
-        desc: raw.ecs_observer_desc_t@
+    world: ~raw.ecs_world_t@,
+    desc: raw.ecs_observer_desc_t@
 ): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_observer_init"}
     capture := operations.beginCreation(world, "ecs_observer_init")?
@@ -213,14 +225,15 @@ observerFromDesc := (
     result
 
 observerUpdate := (
-        world: ~raw.ecs_world_t@,
-        observer: raw.ecs_entity_t,
-        desc: raw.ecs_observer_desc_t@
+    world: ~raw.ecs_world_t@,
+    observer: raw.ecs_entity_t,
+    desc: raw.ecs_observer_desc_t@
 ): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_observer_update"}
     capture := operations.beginCreation(world, "ecs_observer_update")?
@@ -233,13 +246,14 @@ observerUpdate := (
     result
 
 pipelineFromDesc := (
-        world: ~raw.ecs_world_t@,
-        desc: raw.ecs_pipeline_desc_t@
+    world: ~raw.ecs_world_t@,
+    desc: raw.ecs_pipeline_desc_t@
 ): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_pipeline_init"}
     capture := operations.beginCreation(world, "ecs_pipeline_init")?
@@ -252,14 +266,15 @@ pipelineFromDesc := (
     result
 
 pipelineUpdate := (
-        world: ~raw.ecs_world_t@,
-        pipeline: raw.ecs_entity_t,
-        desc: raw.ecs_pipeline_desc_t@
+    world: ~raw.ecs_world_t@,
+    pipeline: raw.ecs_entity_t,
+    desc: raw.ecs_pipeline_desc_t@
 ): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_pipeline_update"}
     capture := operations.beginCreation(world, "ecs_pipeline_update")?
@@ -272,9 +287,9 @@ pipelineUpdate := (
     result
 
 parseQueryArgs := (
-        query: ~raw.ecs_query_t@,
-        it: ~raw.ecs_iter_t@,
-        expr: CChar@
+    query: ~raw.ecs_query_t@,
+    it: ~raw.ecs_iter_t@,
+    expr: CChar@
 ): CChar@ throws operations.InvalidArgument =>
     if query == 0 or expr == 0 or it == 0:
         throw operations.InvalidArgument{"ecs_query_args_parse"}
@@ -284,10 +299,11 @@ parseQueryArgs := (
     result
 
 queryFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_query_desc_t@): ~raw.ecs_query_t@ throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_query_init"}
     capture := operations.beginCreation(world, "ecs_query_init")?
@@ -300,8 +316,9 @@ queryFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_query_desc_t@): ~raw.e
     result
 
 queryPlan := (query: raw.ecs_query_t@): ~CChar@ throws
-        OperationFailed,
-        operations.InvalidArgument =>
+    OperationFailed,
+    operations.InvalidArgument
+=>
     if query == 0:
         throw operations.InvalidArgument{"ecs_query_plan"}
     result := raw.ecs_query_plan(query)
@@ -310,8 +327,8 @@ queryPlan := (query: raw.ecs_query_t@): ~CChar@ throws
     result
 
 queryPlanWithProfile := (
-        query: raw.ecs_query_t@,
-        it: raw.ecs_iter_t@
+    query: raw.ecs_query_t@,
+    it: raw.ecs_iter_t@
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if query == 0:
         throw operations.InvalidArgument{"ecs_query_plan_w_profile"}
@@ -323,8 +340,9 @@ queryPlanWithProfile := (
     result
 
 queryPlans := (query: raw.ecs_query_t@): ~CChar@ throws
-        OperationFailed,
-        operations.InvalidArgument =>
+    OperationFailed,
+    operations.InvalidArgument
+=>
     if query == 0:
         throw operations.InvalidArgument{"ecs_query_plans"}
     result := raw.ecs_query_plans(query)
@@ -333,8 +351,9 @@ queryPlans := (query: raw.ecs_query_t@): ~CChar@ throws
     result
 
 queryString := (query: raw.ecs_query_t@): ~CChar@ throws
-        OperationFailed,
-        operations.InvalidArgument =>
+    OperationFailed,
+    operations.InvalidArgument
+=>
     if query == 0:
         throw operations.InvalidArgument{"ecs_query_str"}
     result := raw.ecs_query_str(query)
@@ -343,14 +362,15 @@ queryString := (query: raw.ecs_query_t@): ~CChar@ throws
     result
 
 queryUpdate := (
-        world: ~raw.ecs_world_t@,
-        entity: raw.ecs_entity_t,
-        desc: raw.ecs_query_desc_t@
+    world: ~raw.ecs_world_t@,
+    entity: raw.ecs_entity_t,
+    desc: raw.ecs_query_desc_t@
 ): ~raw.ecs_query_t@ throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_query_update"}
     capture := operations.beginCreation(world, "ecs_query_update")?
@@ -363,9 +383,9 @@ queryUpdate := (
     result
 
 setName := (
-        world: ~raw.ecs_world_t@,
-        entity: raw.ecs_entity_t,
-        name: CChar@
+    world: ~raw.ecs_world_t@,
+    entity: raw.ecs_entity_t,
+    name: CChar@
 ): raw.ecs_entity_t throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_set_name"}
@@ -375,9 +395,9 @@ setName := (
     result
 
 setSymbol := (
-        world: ~raw.ecs_world_t@,
-        entity: raw.ecs_entity_t,
-        symbol: CChar@
+    world: ~raw.ecs_world_t@,
+    entity: raw.ecs_entity_t,
+    symbol: CChar@
 ): raw.ecs_entity_t throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_set_symbol"}
@@ -387,8 +407,9 @@ setSymbol := (
     result
 
 newStage := (world: ~raw.ecs_world_t@): ~raw.ecs_world_t@ throws
-        OperationFailed,
-        operations.InvalidArgument =>
+    OperationFailed,
+    operations.InvalidArgument
+=>
     if world == 0:
         throw operations.InvalidArgument{"ecs_stage_new"}
     result := raw.ecs_stage_new(world)
@@ -397,10 +418,11 @@ newStage := (world: ~raw.ecs_world_t@): ~raw.ecs_world_t@ throws
     result
 
 systemFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_system_init"}
     capture := operations.beginCreation(world, "ecs_system_init")?
@@ -414,17 +436,18 @@ systemFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@): raw.
 
 # Keep the caller's query, phase and ctx. The binding owns only the callback.
 onFallibleSystem := (
-        world: ~raw.ecs_world_t@,
-        desc: raw.ecs_system_desc_t@,
-        action: callback.Action
+    world: ~raw.ecs_world_t@,
+    desc: raw.ecs_system_desc_t@,
+    action: callback.Action
 ): raw.ecs_entity_t throws
-        callback.CallbackPanic!,
-        callback.CallbackFailed,
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidEntity,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0 or action == 0:
         throw operations.InvalidArgument{"onFallibleSystem"}
     unless callback.flecs_at_system_callback_available(desc):
@@ -449,14 +472,15 @@ onFallibleSystem := (
     id
 
 systemUpdate := (
-        world: ~raw.ecs_world_t@,
-        system: raw.ecs_entity_t,
-        desc: raw.ecs_system_desc_t@
+    world: ~raw.ecs_world_t@,
+    system: raw.ecs_entity_t,
+    desc: raw.ecs_system_desc_t@
 ): raw.ecs_entity_t throws
-        OperationFailed,
-        operations.InvalidArgument,
-        operations.InvalidOperation,
-        operations.OutOfMemory =>
+    OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
     if desc == 0:
         throw operations.InvalidArgument{"ecs_system_update"}
     capture := operations.beginCreation(world, "ecs_system_update")?
@@ -469,9 +493,9 @@ systemUpdate := (
     result
 
 tableAddId := (
-        world: ~raw.ecs_world_t@,
-        table: ~raw.ecs_table_t@,
-        component: raw.ecs_id_t
+    world: ~raw.ecs_world_t@,
+    table: ~raw.ecs_table_t@,
+    component: raw.ecs_id_t
 ): ~raw.ecs_table_t@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_table_add_id"}
@@ -481,9 +505,9 @@ tableAddId := (
     result
 
 tableFind := (
-        world: ~raw.ecs_world_t@,
-        ids: raw.ecs_id_t@,
-        idCount: I32
+    world: ~raw.ecs_world_t@,
+    ids: raw.ecs_id_t@,
+    idCount: I32
 ): ~raw.ecs_table_t@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0 or idCount < 0 or (idCount > 0 and ids == 0):
         throw operations.InvalidArgument{"ecs_table_find"}
@@ -496,9 +520,9 @@ tableFind := (
     result
 
 tableRemoveId := (
-        world: ~raw.ecs_world_t@,
-        table: ~raw.ecs_table_t@,
-        component: raw.ecs_id_t
+    world: ~raw.ecs_world_t@,
+    table: ~raw.ecs_table_t@,
+    component: raw.ecs_id_t
 ): ~raw.ecs_table_t@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_table_remove_id"}
@@ -508,8 +532,8 @@ tableRemoveId := (
     result
 
 tableString := (
-        world: raw.ecs_world_t@,
-        table: raw.ecs_table_t@
+    world: raw.ecs_world_t@,
+    table: raw.ecs_table_t@
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_table_str"}
@@ -519,8 +543,8 @@ tableString := (
     result
 
 termString := (
-        world: raw.ecs_world_t@,
-        term: raw.ecs_term_t@
+    world: raw.ecs_world_t@,
+    term: raw.ecs_term_t@
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0 or term == 0:
         throw operations.InvalidArgument{"ecs_term_str"}
@@ -530,8 +554,8 @@ termString := (
     result
 
 typeString := (
-        world: raw.ecs_world_t@,
-        type: raw.ecs_type_t@
+    world: raw.ecs_world_t@,
+    type: raw.ecs_type_t@
 ): ~CChar@ throws OperationFailed, operations.InvalidArgument =>
     if world == 0:
         throw operations.InvalidArgument{"ecs_type_str"}

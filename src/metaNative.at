@@ -1,4 +1,7 @@
 header "flecs.h"
+
+import * as raw from "./raw"
+
 alias World = raw.ecs_world_t
 alias Entity = raw.ecs_entity_t
 

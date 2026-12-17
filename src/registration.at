@@ -1,10 +1,14 @@
+import * as string from "string"
+
+import * as raw from "./raw"
+
 # Exceptions can outlive the world and the caller's name buffer.
 struct RegistrationName: bytes: ~CChar[64]
 
 snapshot := (name: CChar@): RegistrationName =>
     saved: ~RegistrationName := {}
     if name != 0:
-        $string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
+        string.strncpy(saved.bytes, name, CSize(sizeof(saved.bytes) - 1))
     saved
 
 struct InvalidRegistrationName: name: RegistrationName
@@ -20,11 +24,12 @@ struct RegistrationFailed: operation: CChar@; code: CInt
 
 # The code is read immediately after failure, before any cleanup calls.
 nativeFailure := (operation: CChar@, name: CChar@, code: CInt): raw.ecs_entity_t throws
-        InvalidRegistrationContext,
-        InvalidRegistrationParameter,
-        RegistrationFailed,
-        RegistrationNameInUse,
-        RegistrationOutOfMemory =>
+    InvalidRegistrationContext,
+    InvalidRegistrationParameter,
+    RegistrationFailed,
+    RegistrationNameInUse,
+    RegistrationOutOfMemory
+=>
     if code == raw.ECS_NAME_IN_USE or code == raw.ECS_ALREADY_DEFINED:
         throw RegistrationNameInUse{snapshot(name), code}
     if code == raw.ECS_INVALID_PARAMETER:
