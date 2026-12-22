@@ -120,7 +120,7 @@ worldWithArgs := (argc: CInt, argv: ~CChar~@@): ~raw.ecs_world_t@ throws
         throw operations.WorldCreationFailed{
             operations.failureCode("ecs_init_w_args", raw.ecs_log_last_error())?
         }
-    unless callback.flecs_at_attach(result):
+    unless callback.attach(result):
         raw.ecs_fini(result)
         throw operations.OutOfMemory{"callback state"}
     return result
@@ -154,7 +154,7 @@ minimalWorld := (): ~raw.ecs_world_t@ throws
         throw operations.WorldCreationFailed{
             operations.failureCode("ecs_mini", raw.ecs_log_last_error())?
         }
-    unless callback.flecs_at_attach(result):
+    unless callback.attach(result):
         raw.ecs_fini(result)
         throw operations.OutOfMemory{"callback state"}
     return result
@@ -461,9 +461,9 @@ system := (
     capture := operations.beginCreation(world, "ecs_system_init")?
     memory: ~Bool := false
     frame: ~callback.flecs_at_frame := {}
-    callback.flecs_at_begin(&frame, world, false)
-    id := callback.flecs_at_system(world, desc, action, &memory)
-    callback.flecs_at_finish(&frame)!
+    callback.begin(&frame, world, false)
+    id := callback.system(world, desc, callback.flecs_at_bind(action), &memory)
+    callback.finish(&frame)!
     if memory:
         throw operations.OutOfMemory{"system callback"}
     if id == 0:
