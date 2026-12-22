@@ -1,0 +1,204 @@
+import * as flecs from "flecs"
+
+import * as trace from "./trace"
+
+struct Failed: message: CChar@
+
+expect := (ok: Bool, message: CChar@): Void throws Failed =>
+    unless ok:
+        throw Failed{message}
+
+struct Position: x: ~I64
+struct Zoom: n: I64
+struct Screen: rate: I64
+struct Clock: ticks: ~I64
+struct Link: value: ~I64
+
+world := flecs.world()!
+pos := flecs.register(world, flecs.component(Position))?
+flecs.register(world, flecs.component(Zoom))?
+screen := flecs.register(world, flecs.component(Screen))?
+flecs.add(world, screen, flecs.Singleton)!
+flecs.setAll(world, screen, {Screen{1}})!
+clock := flecs.register(world, flecs.component(Clock))?
+link := flecs.register(world, flecs.component(Link))?
+visible := flecs.named(world, "Visible")?
+flecs.named(world, "Dead")?
+root := flecs.named(world, "Root")?
+a := flecs.named(world, "First")?
+b := flecs.named(world, "Second")?
+c := flecs.named(world, "Third")?
+for child in [a, b, c]:
+    flecs.add(world, child, flecs.pair(flecs.ChildOf, root))!
+    flecs.add(world, child, visible)!
+flecs.setAll(world, root, {Position{10}})!
+flecs.setAll(world, a, {Position{1}})!
+flecs.setAll(world, b, {Position{2}})!
+flecs.setAll(world, c, {Position{3}, Zoom{3}})!
+flecs.setAll(world, clock, {Clock{0}})!
+
+# Two children share a batch and parent. Only the third has the optional zoom.
+resolve := (local: ~Position@, parent: Position@, zoom: Zoom@): Void =>
+    if parent:
+        scale := @zoom.n if zoom else 1
+        @local.x += @parent.x * scale
+
+terms: CChar@ := "[inout] Position(self), [in] ?Position(cascade), [in] ?Zoom"
+flecs.each(world, "Resolve", flecs.OnUpdate, terms, resolve)!
+
+# Neither a task nor a fixed-source match has an entity array.
+flecs.task(world, "Pump", flecs.OnLoad, trace.pump)!
+
+tick := (time: ~Clock@, display: Screen@): Void =>
+    @time.ticks += @display.rate
+flecs.each(world, "Tick", flecs.PreUpdate, "[inout] Clock(Clock), [in] Screen", tick)!
+
+flecs.each(world, "Count", flecs.OnUpdate, "Visible, !Dead, [none] Position", trace.count)!
+flecs.progress(world, 0.5)!
+expect(trace.pumps == 1 and trace.seen == 3, "task and filter-only system")?
+time := flecs.requireComponent(world, clock, Clock)?
+expect(@time.ticks == 1, "fixed source ran once")?
+
+x := (
+    w: flecs.World@,
+    e: flecs.Entity,
+    id: flecs.Entity
+): I64 throws flecs.InvalidArgument, flecs.InvalidEntity =>
+    p := Position@(flecs.getId(w, e, id)?)
+    return @p.x
+expect(x(world, root, pos)? == 10 and x(world, a, pos)? == 11, "local and shared")?
+expect(x(world, b, pos)? == 12 and x(world, c, pos)? == 33, "optional zoom")?
+
+# Match concrete pairs and a variable source, keeping the pair's data.
+value: Link := {7}
+flecs.setId(world, a, flecs.pair(link, b), Link, &value)!
+flecs.setId(world, a, flecs.pair(link, c), Link, &value)!
+pairs := flecs.query(world, "[inout] Link($this, $target), [in] Position($target)")?
+update := (row: flecs.Row@, edge: ~Link@, target: Position@): Void throws flecs.CallbackFailed =>
+    id := flecs.boundEntity(row, "target")?
+    if id == 0 or id != flecs.matchedTarget(row, 0) or flecs.matchedTarget(row, 1) != 0:
+        throw flecs.CallbackFailed{"wrong matched target"}
+    @edge.value += @target.x
+flecs.queryEach(world, pairs, update) !*: flecs.closeQuery(pairs)
+left := Link@(flecs.getId(world, a, flecs.pair(link, b))?)
+right := Link@(flecs.getId(world, a, flecs.pair(link, c))?)
+expect(@left.value == 19 and @right.value == 40, "paired payload and bound variable")?
+
+# Run an independent query inside a system. Each invocation captures its own row.
+nearby := (w: ~flecs.World@, targets: flecs.Query@, scale: I64): flecs.Entity throws
+    flecs.CallbackPanic!,
+    flecs.CallbackFailed,
+    flecs.ComponentNotRegistered,
+    flecs.EntityCreationFailed,
+    flecs.InvalidArgument,
+    flecs.InvalidEntity,
+    flecs.InvalidOperation,
+    flecs.OperationFailed,
+    flecs.OutOfMemory,
+    flecs.RegistrationNameInUse
+=>
+    accumulate := (row: flecs.Row@, time: ~Clock@): Void throws
+        flecs.CallbackPanic!,
+        flecs.CallbackFailed
+    =>
+        add := (p: Position@): Void =>
+            @time.ticks += @p.x * scale
+        flecs.queryEach(@row.stage, targets, add) !:
+            flecs.ComponentNotRegistered, flecs.InvalidArgument: flecs.CallbackFailed({"targets"})
+    return flecs.each(w, "Nearby", flecs.PostUpdate, "[inout] Clock", accumulate)!
+
+targets := flecs.query(world, "Visible, [in] Position, [out] Zoom()")?
+near := nearby(world, targets, 2)!
+flecs.run(world, near, 0.5, 0)!
+after := flecs.requireComponent(world, clock, Clock)?
+expect(@after.ticks == 113, "nested query and captured scale")?
+flecs.delete(world, near)!
+
+# A failed visitor must release its cursor. Reuse the same query afterwards.
+stop := (p: Position@): Void throws flecs.CallbackFailed =>
+    throw flecs.CallbackFailed{"stop"}
+tryVisit := (w: ~flecs.World@, q: flecs.Query@): Bool throws
+    flecs.CallbackPanic!,
+    flecs.CallbackFailed,
+    flecs.ComponentNotRegistered,
+    flecs.InvalidArgument
+=>
+    flecs.queryEach(w, q, stop)!
+    return true
+ok := tryVisit(world, targets) !: flecs.CallbackFailed: false
+expect(not ok, "query visitor failure")?
+trace.seen = 0
+record := (p: Position@): Void =>
+    trace.seen += @p.x
+flecs.queryEach(world, targets, record) !*: flecs.closeQuery(targets)
+expect(trace.seen == 56, "reuse after early exit")?
+
+# Fail before creating a system, even if the query would currently be empty.
+mutate := (p: ~Position@): Void =>
+    @p.x += 1
+badAccess := flecs.each(world, "BadAccess", 0, "Dead, [in] Position", mutate) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+badParent := flecs.each(world, "BadParent", 0, "Position(up)", mutate) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+badOutput := flecs.each(world, "BadOutput", 0, "[out] Position", record) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+expect(not badParent and not badOutput, "read-only parent and write-only output")?
+badType := flecs.each(world, "BadType", 0, "[in] Zoom", record) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+badArity := flecs.each(world, "BadArity", 0, "Position, Zoom", record) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+badRow := flecs.each(world, "BadRow", 0, "[in] Clock(Clock)", trace.count) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+expect(not badAccess and not badType and not badArity and not badRow, "mismatched callback")?
+expect(flecs.lookup(world, "BadAccess") == 0, "no leftover entity")?
+
+# The comparator sorts across tables (one child has Zoom). The group key is
+# the actual ChildOf target. Timed work should skip the first half interval.
+descending := (a: flecs.Entity, left: Void@, b: flecs.Entity, right: Void@): CInt =>
+    x := Position@(left)
+    y := Position@(right)
+    return CInt(@y.x - @x.x)
+
+ordered := (p: Position@): Void =>
+    trace.seen = trace.seen * 100 + @p.x
+
+order: flecs.SystemOptions := {orderBy = pos, compare = descending}
+missingKey := flecs.eachWith(world, "MissingKey", order, "Visible", trace.count) !:
+    flecs.InvalidArgument: flecs.Entity(0)
+expect(not missingKey, "missing sort component")?
+sorted := flecs.eachWith(world, "Sorted", order, "Visible, [in] Position", ordered)!
+trace.seen = 0
+flecs.run(world, sorted, 0.5, 0)!
+expect(trace.seen == 331211, "sorted across batches")?
+
+grouped := (row: flecs.Row@): Void =>
+    trace.group = flecs.iterGetGroup(@row.it)
+group: flecs.SystemOptions := {groupBy = flecs.ChildOf}
+byParent := flecs.eachWith(world, "ByParent", group, "Visible", grouped)!
+flecs.run(world, byParent, 0.5, 0)!
+expect(trace.group == root, "group by relationship")?
+
+periodic := (row: flecs.Row@): Void throws flecs.CallbackFailed =>
+    if flecs.stageIsReadonly(@row.stage):
+        throw flecs.CallbackFailed{"immediate system received read-only world"}
+    trace.scheduled += 1
+timed: flecs.SystemOptions := {phase = flecs.PreUpdate, interval = 1, immediate = true}
+flecs.eachWith(world, "Periodic", timed, "Visible", periodic)!
+flecs.progress(world, 0.5)!
+expect(trace.scheduled == 0, "interval has not elapsed")?
+flecs.progress(world, 0.5)!
+expect(trace.scheduled == 3, "elapsed interval")?
+
+
+# A checked failure and a panic both cross the native system boundary.
+bad := flecs.each(world, "Bad", 0, "Position", stop)!
+caught := flecs.run(world, bad, 0.5, 0) !: flecs.CallbackFailed: flecs.Entity(1)
+expect(caught == 1, "checked system failure")?
+fail := (p: Position@): Void throws flecs.CallbackPanic! =>
+    panic flecs.CallbackPanic{"stop"}
+broken := flecs.each(world, "Broken", 0, "Position", fail)!
+panicked := flecs.run(world, broken, 0.5, 0) !: flecs.CallbackPanic: flecs.Entity(1)
+expect(panicked == 1, "system panic")?
+
+flecs.close(world)!
+0

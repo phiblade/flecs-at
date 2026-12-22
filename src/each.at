@@ -252,6 +252,8 @@ struct Row:
     columns: Column@
     count: I64
     offset: I64
+    stage: ~World@
+    it: ~raw.ecs_iter_t@
 
 field := (row: Row@, c: Component, writing: Bool): ~Void@ =>
     result: ~Void~@ := 0
@@ -303,7 +305,7 @@ dispatchRows := (it: ~raw.ecs_iter_t@): Void =>
     if ok:
         context := ContextPtr(@it.ctx)
         for n from 0 to @it.count:
-            row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n}
+            row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n, @it.stage, it}
             @context.action(&row)
 
 release := (context: ~Void@): Void =>

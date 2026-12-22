@@ -1,17 +1,15 @@
 import * as flecs from "flecs"
 
 struct Position:
-    x: ~CFloat
-    y: ~CFloat
+    x: ~Float
+    y: ~Float
 struct Velocity:
-    x: CFloat
-    y: CFloat
+    x: Float
+    y: Float
 
 position := flecs.component(Position)
 velocity := flecs.component(Velocity)
 
-move := (row: flecs.Row@): Void =>
-    p := flecs.writeAs(row, Position)
-    v := flecs.readAs(row, Velocity)
+move := (row: flecs.Row@, p: ~Position@, v: Velocity@): Void =>
     @p.x += @v.x * @row.dt
     @p.y += @v.y * @row.dt

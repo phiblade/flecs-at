@@ -49,6 +49,8 @@ alias ecs_id_t = U64
 alias ecs_iter_action_t = (~ecs_iter_t@): Void
 type ecs_iter_t:
     world: ~ecs_world_t@
+    stage: ~ecs_world_t@
+    table: ~ecs_table_t@
     count: I32
     entities: ecs_entity_t@
     delta_time: CFloat
@@ -68,6 +70,7 @@ type ecs_observer_desc_t:
     ctx: ~Void~@
     ctx_free: ~ecs_ctx_free_t
 type ecs_observer_t
+alias ecs_order_by_action_t = (ecs_entity_t, Void@, ecs_entity_t, Void@): CInt
 type ecs_pipeline_desc_t:
     entity: ~ecs_entity_t
     query: ~ecs_query_desc_t
@@ -79,8 +82,20 @@ type ecs_query_count_t:
 type ecs_query_desc_t:
     expr: CChar~@
     flags: ~ecs_flags32_t
+    group_by: ~ecs_id_t
+    order_by: ~ecs_entity_t
+    order_by_callback: ~ecs_order_by_action_t
 type ecs_query_group_info_t
-type ecs_query_t
+type ecs_query_t:
+    world: ~ecs_world_t@
+    terms: ~ecs_term_t@
+    term_count: I8
+    ids: ~ecs_id_t@
+    flags: ecs_flags32_t
+    field_count: I8
+    data_fields: ecs_flags32_t
+    row_fields: ecs_flags32_t
+    shared_readonly_fields: ecs_flags32_t
 type ecs_ref_t:
     entity: ecs_entity_t
 alias ecs_size_t = I32
@@ -92,6 +107,8 @@ type ecs_system_desc_t:
     callback: ~ecs_iter_action_t
     ctx: ~Void~@
     ctx_free: ~ecs_ctx_free_t
+    interval: ~CFloat
+    immediate: ~CBool
 type ecs_system_t
 type ecs_table_range_t:
     table: ~ecs_table_t@
@@ -99,8 +116,14 @@ type ecs_table_range_t:
     count: I32
 type ecs_table_record_t
 type ecs_table_t
-type ecs_term_ref_t
-type ecs_term_t
+type ecs_term_ref_t:
+    id: ecs_entity_t
+type ecs_term_t:
+    id: ecs_id_t
+    src: ecs_term_ref_t
+    inout: I16
+    oper: I16
+    field_index: I8
 type ecs_type_hooks_t:
     ctor: ecs_xtor_t
     on_remove: ecs_iter_action_t

@@ -1,0 +1,280 @@
+import * as access from "./access"
+import * as callback from "./callback"
+import * as calls from "./calls"
+import * as components from "./each"
+import * as flags from "./flags"
+import * as operations from "./operations"
+import * as raw from "./raw"
+import * as registration from "./registration"
+
+alias Entity = raw.ecs_entity_t
+alias World = raw.ecs_world_t
+alias Iterator = raw.ecs_iter_t
+alias Query = raw.ecs_query_t
+alias Row = components.Row
+alias Cursor = access.QueryCursor
+
+struct SystemOptions:
+    phase: Entity
+    interval: Float
+    immediate: Bool
+    groupBy: Entity
+    orderBy: Entity
+    compare: raw.ecs_order_by_action_t
+
+# Query field numbers include tags and filters, just like ecs_field_id.
+matchedTarget := (row: Row@, field: I8): Entity =>
+    it := @row.it
+    if it == 0 or field < 0 or field >= @it.field_count or not raw.ecs_field_is_set(it, field):
+        return 0
+    pair := raw.ecs_field_id(it, field)
+    unless raw.ecs_id_is_pair(pair):
+        return 0
+    # Flecs stores the target in the low 32 bits without its generation.
+    return raw.ecs_get_alive(@it.world, Entity(U32(pair)))
+
+boundEntity := (row: Row@, name: CChar@): Entity throws callback.CallbackFailed =>
+    it := @row.it
+    unless it:
+        throw callback.CallbackFailed{"expected a current query result"}
+    index := operations.requireVar(@it.query, name) ?_: callback.CallbackFailed({"unknown query variable"})
+    return raw.ecs_iter_get_var(it, index)
+
+# A tag, negated term or [none] filter consumes a query field but no argument.
+# Keep the mapping positional so two sources of the same component stay distinct.
+limit := components.termLimit
+struct Layout:
+    fields: ~I8[limit + 1]
+    ids: ~Entity[limit + 1]
+
+# One field may represent several OR terms. Check every possible source.
+checkAccess := (query: Query@, field: I8, write: Bool): Void throws operations.InvalidArgument =>
+    for i from 0 to @query.term_count:
+        term := &@query.terms[i]
+        if @term.field_index == field:
+            if @term.inout == flags.EcsOut:
+                throw operations.InvalidArgument{"cannot read an output-only field"}
+            own := raw.ecs_term_match_this(term) and (@term.src.id & U64(flags.EcsSelf)) != 0
+            readOnly := @term.inout == flags.EcsIn or (@term.inout == flags.EcsInOutDefault and not own)
+            if write and readOnly:
+                throw operations.InvalidArgument{"mutable argument for a read-only field"}
+
+canOrderBy := (query: Query@, id: Entity): Bool =>
+    for i from 0 to @query.term_count:
+        term := &@query.terms[i]
+        if @term.id == id and @term.oper == flags.EcsAnd:
+            return true
+    return false
+
+layoutFor := (world: World@, query: Query@, args: Structure): Layout throws
+    operations.ComponentNotRegistered,
+    operations.InvalidArgument
+=>
+    if world == 0 or query == 0 or raw.ecs_get_world(world) != @query.world:
+        throw operations.InvalidArgument{"expected a query from this world"}
+    if @query.field_count > limit or (@query.row_fields & @query.data_fields) != 0:
+        throw operations.InvalidArgument{"typed callbacks require dense fields"}
+    layout: ~Layout := {}
+    k: ~I8 := 0
+    remaining: ~U32 := @query.data_fields
+    for i, arg in fieldsof(args):
+        P := typeof(arg)
+        if P == Row@:
+            if i != 0 or (@query.flags & flags.EcsQueryMatchThis) == 0:
+                throw operations.InvalidArgument{
+                    "Row@ requires a first argument and a $this source"
+                }
+        else:
+            unless remaining:
+                throw operations.InvalidArgument{"more component arguments than data fields"}
+            while (remaining & (U32(1) << k)) == 0:
+                k += 1
+            bit := U32(1) << k
+            remaining ^= bit
+            T := typeof(@arg)
+            id := components.componentId(world, components.component(T))
+            unless id:
+                throw operations.ComponentNotRegistered{registration.snapshot(nameof(T))}
+            if raw.ecs_get_typeid(world, @query.ids[k]) != id:
+                throw operations.InvalidArgument{"callback component does not match query field"}
+            checkAccess(query, k, P == ~T@)?
+            layout.fields[i] = k
+            layout.ids[i] = id
+            k += 1
+    if remaining:
+        throw operations.InvalidArgument{"fewer component arguments than data fields"}
+    return layout
+
+column := (
+    it: Iterator@,
+    k: I8,
+    id: Entity,
+    size: CSize,
+    write: Bool
+): ~Void@ throws callback.CallbackFailed =>
+    unless raw.ecs_field_is_set(it, k):
+        return 0
+    if raw.ecs_get_typeid(@it.world, raw.ecs_field_id(it, k)) != id:
+        throw callback.CallbackFailed{"unexpected matched component"}
+    query := @it.query
+    readOnly := (@query.shared_readonly_fields & (U32(1) << k)) != 0
+    if write and readOnly and not raw.ecs_field_is_self(it, k):
+        throw callback.CallbackFailed{"read-only matched component"}
+    if raw.ecs_field_size(it, k) != size or raw.ecs_field_stride(it, k) != size:
+        throw callback.CallbackFailed{"unexpected column layout"}
+    data := raw.ecs_field_w_size(it, size, k)
+    unless data:
+        throw callback.CallbackFailed{"missing column storage"}
+    return data
+
+struct Steps: advance: ~Bool[limit + 1]
+
+batch := <F>(it: ~Iterator@, layout: Layout@, visit: F): Void throws
+    callback.CallbackPanic!,
+    callback.CallbackFailed
+=>
+    # A fixed-source result has no table or entity array. It still runs once.
+    count: I64 := 1 if @it.count == 0 and @it.table == 0 else I64(@it.count)
+    unless count:
+        return
+    Args := paramsof(visit)
+    args: ~Args := {}
+    steps: ~Steps := {}
+    for i, arg in fieldsof(args):
+        P := typeof(arg)
+        if P != Row@:
+            k := @layout.fields[i]
+            T := typeof(@arg)
+            arg = P(column(it, k, @layout.ids[i], CSize(sizeof(T)), P == ~T@)?)
+            steps.advance[i] = arg != 0 and raw.ecs_field_is_self(it, k)
+
+    for n from 0 to count:
+        row: ~Row := {
+            entity = @it.entities[n] if @it.entities else Entity(0),
+            dt = @it.delta_time,
+            offset = n,
+            stage = @it.stage,
+            it = it
+        }
+        for arg in fieldsof(args):
+            P := typeof(arg)
+            if P == Row@:
+                arg = P(~Void@(&row))
+        visit(..args)!
+        for i, arg in fieldsof(args):
+            if steps.advance[i]:
+                arg += 1
+
+# Ask Flecs to resolve the expression before creating the named system.
+prepare := (world: ~World@, terms: CChar@, orderBy: Entity, args: Structure): Layout throws
+    operations.ComponentNotRegistered,
+    operations.InvalidArgument,
+    operations.InvalidOperation,
+    operations.OutOfMemory
+=>
+    query := operations.query(world, terms) ?:
+        operations.QueryCreationFailed: operations.InvalidArgument({"invalid system query"})
+    if orderBy and not canOrderBy(query, orderBy):
+        raw.ecs_query_fini(query)
+        throw operations.InvalidArgument{"orderBy must name a required query term"}
+    return layoutFor(world, query, args) ?*: raw.ecs_query_fini(query)
+
+install := (
+    world: ~World@,
+    name: CChar@,
+    options: SystemOptions,
+    terms: CChar@,
+    run: callback.Action
+): Entity throws
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    calls.OperationFailed,
+    operations.EntityCreationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory,
+    registration.RegistrationNameInUse
+=>
+    if options.interval < 0 or (options.orderBy != 0 and options.compare == 0):
+        throw operations.InvalidArgument{"invalid system interval or missing comparator"}
+    desc: raw.ecs_system_desc_t := {
+        entity = operations.named(world, name)?,
+        phase = options.phase,
+        immediate = options.immediate,
+        interval = options.interval,
+        query = {
+            expr = terms,
+            group_by = options.groupBy,
+            order_by = options.orderBy,
+            order_by_callback = options.compare
+        }
+    }
+    return calls.system(world, &desc, run)!
+
+eachWith := <F>(
+    world: ~World@,
+    name: CChar@,
+    options: SystemOptions,
+    terms: CChar@,
+    visit: F
+): Entity throws
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    calls.OperationFailed,
+    operations.ComponentNotRegistered,
+    operations.EntityCreationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory,
+    registration.RegistrationNameInUse
+=>
+    Args := paramsof(visit)
+    layout := prepare(world, terms, options.orderBy, Args{})?
+    run := (it: ~Iterator@): Void throws callback.CallbackPanic!, callback.CallbackFailed =>
+        batch(it, &layout, visit)!
+    return install(world, name, options, terms, run)!
+
+each := <F>(world: ~World@, name: CChar@, phase: Entity, terms: CChar@, visit: F): Entity throws
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    calls.OperationFailed,
+    operations.ComponentNotRegistered,
+    operations.EntityCreationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory,
+    registration.RegistrationNameInUse
+=>
+    return eachWith(world, name, SystemOptions{phase = phase}, terms, visit)!
+
+task := <F>(world: ~World@, name: CChar@, phase: Entity, visit: F): Entity throws
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    calls.OperationFailed,
+    operations.EntityCreationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation,
+    operations.OutOfMemory,
+    registration.RegistrationNameInUse
+=>
+    run := (it: ~Iterator@): Void throws callback.CallbackPanic!, callback.CallbackFailed =>
+        visit()!
+    return install(world, name, SystemOptions{phase = phase}, 0, run)!
+
+queryEach := <F>(world: ~World@, query: Query@, visit: F): Void throws
+    callback.CallbackPanic!,
+    callback.CallbackFailed,
+    operations.ComponentNotRegistered,
+    operations.InvalidArgument
+=>
+    Args := paramsof(visit)
+    layout := layoutFor(world, query, Args{})?
+    drain := (cursor: ~Cursor@): Void throws callback.CallbackPanic!, callback.CallbackFailed =>
+        while access.advance(cursor):
+            batch(&@cursor.iterator, &layout, visit)!
+    cursor: ~Cursor := access.cursor(world, query)?
+    drain(&cursor) !*: access.closeCursor(&cursor)
