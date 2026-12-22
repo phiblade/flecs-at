@@ -31,7 +31,7 @@ failureCode := (operation: CChar@, code: CInt): CInt throws
         throw InvalidOperation{operation}
     if code == raw.ECS_OUT_OF_MEMORY:
         throw OutOfMemory{operation}
-    code
+    return code
 
 world := (): ~World@ throws InvalidArgument, InvalidOperation, OutOfMemory, WorldCreationFailed =>
     raw.ecs_log_last_error()
@@ -41,7 +41,7 @@ world := (): ~World@ throws InvalidArgument, InvalidOperation, OutOfMemory, Worl
     unless callback.flecs_at_attach(result):
         raw.ecs_fini(result)
         throw OutOfMemory{"callback state"}
-    result
+    return result
 
 close := (world: ~World@): CInt throws
     callback.CallbackPanic!,
@@ -59,7 +59,7 @@ close := (world: ~World@): CInt throws
     status := dispatch.fini(world)!
     if status != 0:
         throw WorldCloseFailed{status, failureCode("ecs_fini", raw.ecs_log_last_error())?}
-    status
+    return status
 
 # Worker stages share Flecs' diagnostic slot. Only the setup thread consumes it.
 beginCreation := (world: World@, operation: CChar@): Bool throws
@@ -70,14 +70,14 @@ beginCreation := (world: World@, operation: CChar@): Bool throws
         throw InvalidArgument{operation}
     if raw.ecs_stage_is_readonly(world):
         throw InvalidOperation{operation}
-    if raw.ecs_is_stage(world):
+    return if raw.ecs_is_stage(world):
         false
     else:
         raw.ecs_log_last_error()
         true
 
 lastCode := (capture: Bool): CInt =>
-    raw.ecs_log_last_error() if capture
+    raw.ecs_log_last_error() if capture else 0
 
 entity := (world: ~World@): Entity throws
     EntityCreationFailed,
@@ -89,7 +89,7 @@ entity := (world: ~World@): Entity throws
     id := raw.ecs_new(world)
     if id == 0:
         throw EntityCreationFailed{{}, failureCode("ecs_new", lastCode(capture))?}
-    id
+    return id
 
 # ecs_entity_init finds or creates a name in the current Flecs scope.
 named := (world: ~World@, name: CChar@): Entity throws
@@ -112,7 +112,7 @@ named := (world: ~World@, name: CChar@): Entity throws
             registration.snapshot(name),
             failureCode("ecs_entity_init", code)?
         }
-    id
+    return id
 
 query := (world: ~World@, expr: CChar@): ~Query@ throws
     InvalidArgument,
@@ -127,7 +127,7 @@ query := (world: ~World@, expr: CChar@): ~Query@ throws
     result := raw.ecs_query_init(world, &desc)
     if result == 0:
         throw QueryCreationFailed{failureCode("ecs_query_init", lastCode(capture))?}
-    result
+    return result
 
 requireVar := (query: Query@, name: CChar@): I32 throws InvalidArgument, MissingQueryVariable =>
     if query == 0 or name == 0 or name[0] == 0:
@@ -135,7 +135,7 @@ requireVar := (query: Query@, name: CChar@): I32 throws InvalidArgument, Missing
     index := raw.ecs_query_find_var(query, name)
     if index < 0:
         throw MissingQueryVariable{registration.snapshot(name)}
-    index
+    return index
 
 # Borrow a Flecs world created by another native library.
 attachCallbacks := (world: ~World@): Void throws InvalidArgument, InvalidOperation, OutOfMemory =>

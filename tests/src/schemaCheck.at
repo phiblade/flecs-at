@@ -29,7 +29,7 @@ definitions := (world: ~World@): Bool throws
     entity := flecs.entity(world)?
     flecs.add(world, entity, counter)!
     c := Counter@(flecs.require(world, entity, flecs.component(Counter))?)
-    @c.value == 7 and changed == 0 and same == counters and conflict == 0
+    return @c.value == 7 and changed == 0 and same == counters and conflict == 0
 
 check := (): Bool throws
     flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -41,5 +41,4 @@ check := (): Bool throws
     flecs.WorldCloseFailed, flecs.WorldCreationFailed, schema.SchemaError
 =>
     world := flecs.world()?
-    definitions(world) !:
-        *: flecs.close(world)!
+    return definitions(world) !*: flecs.close(world)!

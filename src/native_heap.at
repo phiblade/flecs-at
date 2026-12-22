@@ -6,4 +6,4 @@ allocate := <T>(value: T): ~T@ =>
     ptr := stdlib.alloc<T>(1)
     if ptr != 0:
         string.memcpy(ptr, &value, CSize(sizeof(T)))
-    ptr
+    return ptr
