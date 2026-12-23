@@ -33,6 +33,13 @@ readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool throws
     denied := flecs.mutableField(it, Marker, 0) ?:
         flecs.InvalidOperation: 0
     expect(denied == 0, "read-only query yielded a writable field")?
+    base := Marker@(flecs.baseField(it, Marker, 0)?)
+    expect(@base.value == 17, "base field value")?
+    writable := flecs.mutableBaseField(it, Marker, 0) ?: flecs.InvalidOperation: 0
+    expect(writable == 0, "read-only query yielded a writable base field")?
+    sparse := flecs.fieldAt(it, Marker, 0, 0) ?: flecs.InvalidOperation: 0
+    mutable := flecs.mutableFieldAt(it, Marker, 0, 0) ?: flecs.InvalidOperation: 0
+    expect(sparse == 0 and mutable == 0, "dense field accepted as sparse")?
     # Leave the current batch active to exercise early cleanup.
     return true
 
@@ -63,6 +70,11 @@ checkWorld := (world: ~World@): Bool throws
     flecs.remove(world, owner, key)!
     expect(flecs.target(world, owner, marker, 0) == 0, "missing target")?
     flecs.setId(world, owner, marker, Marker, &value)!
+    storage := flecs.ensureId(world, owner, marker, Marker)?
+    existing := flecs.emplaceId(world, owner, marker, Marker)?
+    expect(storage == existing.value and not existing.isNew, "expected existing storage")?
+    sparse := flecs.getSparseId(world, owner, marker, Marker) ?: flecs.InvalidOperation: 0
+    expect(sparse == 0, "dense ID accepted as sparse")?
     q := flecs.query(world, "[in] Marker")?
     inspect(world, owner, q) ?*: flecs.closeQuery(q)
     named := flecs.entityPath(world, 0, owner, ".", 0)?

@@ -209,27 +209,36 @@ ensureId := (world: ~World@, entity: Entity, id: Id, T: Type): ~Void@ throws
     result := raw.ecs_ensure_id(world, entity, id, CSize(sizeof(T)))
     if result == 0:
         throw OperationFailed{"ecs_ensure_id", 0}
-    result
+    return result
 
 struct Emplaced:
     value: ~Void@
     isNew: Bool
 
-emplaceId := (world: ~World@, entity: Entity, id: Id, T: Type): Emplaced =>
+emplaceId := (world: ~World@, entity: Entity, id: Id, T: Type): Emplaced throws
+    calls.OperationFailed,
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation
+=>
     checkStorage(world, entity, id, sizeof(T), alignof(T))?
     writable(world)?
     isNew: ~Bool := false
     value := raw.ecs_emplace_id(world, entity, id, CSize(sizeof(T)), &isNew)
     if value == 0:
         throw OperationFailed{"ecs_emplace_id", 0}
-    {value, isNew}
+    return {value, isNew}
 
-getSparseId := (world: World@, entity: Entity, id: Id, T: Type): ~Void@ =>
+getSparseId := (world: World@, entity: Entity, id: Id, T: Type): ~Void@ throws
+    operations.InvalidArgument,
+    operations.InvalidEntity,
+    operations.InvalidOperation
+=>
     checkStorage(world, entity, id, sizeof(T), alignof(T))?
     traits := raw.ecs_id_get_flags(world, id)
     if (traits & flags.EcsIdSparse) == 0 or (traits & flags.EcsIdOnInstantiateInherit) != 0:
         throw operations.InvalidOperation{"getSparseId requires a sparse, non-inheriting ID"}
-    raw.ecs_get_sparse_id(world, entity, id, CSize(sizeof(T)))
+    return raw.ecs_get_sparse_id(world, entity, id, CSize(sizeof(T)))
 
 # Field pointers borrow the current result until the iterator advances.
 hasField := (it: Iterator@, index: I8, size: CSize, sparse: Bool): Bool throws
@@ -263,18 +272,24 @@ field := (it: Iterator@, T: Type, index: I8): Void@ throws
     else:
         0
 
-baseField := (it: Iterator@, T: Type, index: I8): Void@ =>
-    if (hasField(it, index, CSize(sizeof(T)), false)?):
+baseField := (it: Iterator@, T: Type, index: I8): Void@ throws
+    operations.InvalidArgument,
+    operations.InvalidOperation
+=>
+    return if (hasField(it, index, CSize(sizeof(T)), false)?):
         if @it.query != 0 and raw.ecs_field_is_writeonly(it, index):
             throw operations.InvalidOperation{"write-only iterator field"}
         raw.ecs_base_field_w_size(it, CSize(sizeof(T)), index)
     else:
         0
 
-fieldAt := (it: Iterator@, T: Type, index: I8, row: I32): Void@ =>
+fieldAt := (it: Iterator@, T: Type, index: I8, row: I32): Void@ throws
+    operations.InvalidArgument,
+    operations.InvalidOperation
+=>
     if it == 0 or row < 0 or row >= @it.count:
         throw operations.InvalidArgument{"ecs_field_at_w_size"}
-    if (hasField(it, index, CSize(sizeof(T)), true)?):
+    return if (hasField(it, index, CSize(sizeof(T)), true)?):
         if @it.query != 0 and raw.ecs_field_is_writeonly(it, index):
             throw operations.InvalidOperation{"write-only iterator field"}
         raw.ecs_field_at_w_size(it, CSize(sizeof(T)), index, row)
@@ -294,18 +309,24 @@ mutableField := (it: Iterator@, T: Type, index: I8): ~Void@ throws
     else:
         0
 
-mutableBaseField := (it: Iterator@, T: Type, index: I8): ~Void@ =>
-    if (hasField(it, index, CSize(sizeof(T)), false)?):
+mutableBaseField := (it: Iterator@, T: Type, index: I8): ~Void@ throws
+    operations.InvalidArgument,
+    operations.InvalidOperation
+=>
+    return if (hasField(it, index, CSize(sizeof(T)), false)?):
         if raw.ecs_field_is_readonly(it, index):
             throw operations.InvalidOperation{"read-only iterator field"}
         raw.ecs_base_field_w_size(it, CSize(sizeof(T)), index)
     else:
         0
 
-mutableFieldAt := (it: Iterator@, T: Type, index: I8, row: I32): ~Void@ =>
+mutableFieldAt := (it: Iterator@, T: Type, index: I8, row: I32): ~Void@ throws
+    operations.InvalidArgument,
+    operations.InvalidOperation
+=>
     if it == 0 or row < 0 or row >= @it.count:
         throw operations.InvalidArgument{"ecs_field_at_w_size"}
-    if (hasField(it, index, CSize(sizeof(T)), true)?):
+    return if (hasField(it, index, CSize(sizeof(T)), true)?):
         if raw.ecs_field_is_readonly(it, index):
             throw operations.InvalidOperation{"read-only iterator field"}
         raw.ecs_field_at_w_size(it, CSize(sizeof(T)), index, row)
