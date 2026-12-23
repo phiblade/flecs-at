@@ -38,7 +38,7 @@ world := (): ~World@ throws InvalidArgument, InvalidOperation, OutOfMemory, Worl
     result := raw.ecs_init()
     if result == 0:
         throw WorldCreationFailed{failureCode("ecs_init", raw.ecs_log_last_error())?}
-    unless callback.flecs_at_attach(result):
+    unless callback.attach(result):
         raw.ecs_fini(result)
         throw OutOfMemory{"callback state"}
     return result
@@ -77,7 +77,7 @@ beginCreation := (world: World@, operation: CChar@): Bool throws
         true
 
 lastCode := (capture: Bool): CInt =>
-    raw.ecs_log_last_error() if capture
+    raw.ecs_log_last_error() if capture else 0
 
 entity := (world: ~World@): Entity throws
     EntityCreationFailed,
@@ -143,5 +143,5 @@ attachCallbacks := (world: ~World@): Void throws InvalidArgument, InvalidOperati
         throw InvalidArgument{"attachCallbacks"}
     if raw.ecs_is_stage(world) or raw.ecs_stage_is_readonly(world) or raw.ecs_is_fini(world):
         throw InvalidOperation{"attachCallbacks"}
-    unless callback.flecs_at_attach(world):
+    unless callback.attach(world):
         throw OutOfMemory{"callback state"}

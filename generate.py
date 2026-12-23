@@ -27,9 +27,13 @@ FIELDS = {
     'ecs_type_hooks_t': 'ctor on_remove ctx',
     'ecs_type_info_t': 'size alignment hooks',
     'ecs_component_desc_t': 'entity type',
-    'ecs_query_desc_t': 'expr flags',
-    'ecs_system_desc_t': 'entity query phase callback ctx ctx_free',
-    'ecs_iter_t': 'world count entities delta_time ctx param field_count row_fields flags query',
+    'ecs_query_desc_t': 'expr flags group_by order_by order_by_callback',
+    'ecs_query_t': ('world terms term_count ids flags field_count data_fields '
+                    'row_fields shared_readonly_fields'),
+    'ecs_term_ref_t': 'id',
+    'ecs_term_t': 'id src inout oper field_index',
+    'ecs_system_desc_t': 'entity query phase callback ctx ctx_free interval immediate',
+    'ecs_iter_t': 'world stage table count entities delta_time ctx param field_count row_fields flags query',
 }
 SCALARS = {
     'void': 'Void', '_Bool': 'CBool', 'char': 'CChar',

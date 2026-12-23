@@ -47,9 +47,9 @@ onFallibleEvent := (
     capture := operations.beginCreation(world, "onFallibleEvent")?
     memory: ~Bool := false
     frame: ~callback.flecs_at_frame := {}
-    callback.flecs_at_begin(&frame, world, false)
-    id := callback.flecs_at_observe(world, event, desc, action, &memory)
-    callback.flecs_at_finish(&frame)!
+    callback.begin(&frame, world, false)
+    id := callback.observe(world, event, desc, callback.flecs_at_bind(action), &memory)
+    callback.finish(&frame)!
     if memory:
         throw operations.OutOfMemory{"observer callback"}
     if id == 0:

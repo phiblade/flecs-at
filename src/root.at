@@ -2,7 +2,7 @@ import * as access from "./access"
 import * as callback from "./callback"
 import * as calls from "./calls"
 import * as dispatch from "./dispatch"
-import * as each from "./each"
+import * as components from "./each"
 import * as flags from "./flags"
 import * as memory from "./memory"
 import * as metaNative from "./metaNative"
@@ -11,6 +11,7 @@ import * as observe from "./observe"
 import * as operations from "./operations"
 import * as raw from "./raw"
 import * as registration from "./registration"
+import * as typed from "./typed"
 
 alias Vector = metaNative.ecs_vec_t
 alias world = operations.world
@@ -30,25 +31,33 @@ alias MissingQueryVariable = operations.MissingQueryVariable
 alias InvalidEntity = operations.InvalidEntity
 alias ComponentNotRegistered = operations.ComponentNotRegistered
 alias MissingComponent = operations.MissingComponent
-alias Component = each.Component
-alias Row = each.Row
-alias Term = each.Term
-alias Each = each.Each
-alias component = each.component
-alias register = each.register
-alias set = each.set
-alias setAll = each.setAll
-alias findComponent = each.findComponent
-alias requireComponent = each.requireComponent
-alias readAs = each.readAs
-alias writeAs = each.writeAs
-alias get = each.get
-alias require = each.require
-alias input = each.input
-alias inOut = each.inOut
-alias onEach = each.onEach
-alias read = each.read
-alias write = each.write
+alias Component = components.Component
+alias Row = components.Row
+alias Term = components.Term
+alias Each = components.Each
+alias component = components.component
+alias register = components.register
+alias set = components.set
+alias setAll = components.setAll
+alias findComponent = components.findComponent
+alias requireComponent = components.requireComponent
+alias readAs = components.readAs
+alias writeAs = components.writeAs
+alias get = components.get
+alias require = components.require
+alias input = components.input
+alias inOut = components.inOut
+alias each = typed.each
+alias eachWith = typed.eachWith
+alias queryEach = typed.queryEach
+alias task = typed.task
+alias matchedTarget = typed.matchedTarget
+alias boundEntity = typed.boundEntity
+alias SystemOptions = typed.SystemOptions
+alias OrderBy = raw.ecs_order_by_action_t
+alias onEach = components.onEach
+alias read = components.read
+alias write = components.write
 alias InvalidRegistrationName = registration.InvalidRegistrationName
 alias InvalidRegistrationContext = registration.InvalidRegistrationContext
 alias InvalidComponentLayout = registration.InvalidComponentLayout
@@ -189,6 +198,7 @@ alias Reflexive = raw.EcsReflexive
 alias Remove = raw.EcsRemove
 alias ScopeClose = raw.EcsScopeClose
 alias ScopeOpen = raw.EcsScopeOpen
+alias Singleton = flags.EcsSingleton
 alias Sparse = raw.EcsSparse
 alias Symbol = raw.EcsSymbol
 alias BuiltinSystem = raw.EcsSystem
@@ -446,9 +456,9 @@ alias enableMonitor = monitor.enableMonitor
 alias CallbackFailed = callback.CallbackFailed
 alias CallbackPanic = callback.CallbackPanic
 alias CallbackAction = callback.Action
-alias deliverCallback = callback.flecs_at_deliver
-alias deliverSystem = callback.flecs_at_deliver_system
-alias takeCallbackFailure = callback.flecs_at_take
+alias deliverCallback = callback.deliver
+alias deliverSystem = callback.deliverSystem
+alias takeCallbackFailure = callback.take
 alias attachCallbacks = operations.attachCallbacks
 alias progress = dispatch.progress
 alias endReadonly = dispatch.endReadonly

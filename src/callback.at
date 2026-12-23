@@ -6,12 +6,21 @@ struct CallbackFailed: operation: CChar@
 struct CallbackPanic: operation: CChar@
 alias Action = (~raw.ecs_iter_t@): Void throws CallbackPanic!, CallbackFailed
 
+flecs_at_bind := (action: Action): Action
+
 type flecs_at_frame: world: raw.ecs_world_t@
-flecs_at_begin := (frame: ~flecs_at_frame@, world: raw.ecs_world_t@, workers: Bool): Void
+alias Discard = (~Void@): Void
+flecs_at_forward := (error: ~Void@): Void throws CallbackPanic!, CallbackFailed
+flecs_at_begin := (
+    frame: ~flecs_at_frame@,
+    world: raw.ecs_world_t@,
+    workers: Bool,
+    discard: Discard
+): Void
 flecs_at_finish := (frame: ~flecs_at_frame@): Void throws CallbackPanic!, CallbackFailed
 flecs_at_deliver := (it: ~raw.ecs_iter_t@, action: Action): Void
 flecs_at_deliver_system := (it: ~raw.ecs_iter_t@, action: Action): Void
-flecs_at_attach := (world: ~raw.ecs_world_t@): Bool
+flecs_at_attach := (world: ~raw.ecs_world_t@, discard: Discard): Bool
 flecs_at_take := (world: raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed
 
 flecs_at_callback_available := (desc: raw.ecs_observer_desc_t@): Bool
@@ -30,3 +39,46 @@ flecs_at_system := (
     action: Action,
     outOfMemory: ~Bool@
 ): raw.ecs_entity_t
+
+# All access to the header's thread-local frames and world mailboxes must
+# originate in this translation unit, including native callback installation.
+discard := (error: ~Void@): Void =>
+    flecs_at_forward(error) !_: return
+
+begin := (frame: ~flecs_at_frame@, world: raw.ecs_world_t@, workers: Bool): Void =>
+    flecs_at_begin(frame, world, workers, discard)
+
+finish := (frame: ~flecs_at_frame@): Void throws CallbackPanic!, CallbackFailed =>
+    flecs_at_finish(frame)!
+
+attach := (world: ~raw.ecs_world_t@): Bool => flecs_at_attach(world, discard)
+
+take := (world: raw.ecs_world_t@): Void throws CallbackPanic!, CallbackFailed =>
+    flecs_at_take(world)!
+
+deliver := (it: ~raw.ecs_iter_t@, action: Action): Void =>
+    deliverBound(it, flecs_at_bind(action))
+
+deliverBound := (it: ~raw.ecs_iter_t@, action: Action): Void =>
+    flecs_at_deliver(it, action)
+
+deliverSystem := (it: ~raw.ecs_iter_t@, action: Action): Void =>
+    deliverSystemBound(it, flecs_at_bind(action))
+
+deliverSystemBound := (it: ~raw.ecs_iter_t@, action: Action): Void =>
+    flecs_at_deliver_system(it, action)
+
+observe := (
+    world: ~raw.ecs_world_t@,
+    event: raw.ecs_entity_t,
+    desc: raw.ecs_observer_desc_t@,
+    action: Action,
+    outOfMemory: ~Bool@
+): raw.ecs_entity_t => flecs_at_observe(world, event, desc, action, outOfMemory)
+
+system := (
+    world: ~raw.ecs_world_t@,
+    desc: raw.ecs_system_desc_t@,
+    action: Action,
+    outOfMemory: ~Bool@
+): raw.ecs_entity_t => flecs_at_system(world, desc, action, outOfMemory)

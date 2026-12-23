@@ -44,7 +44,7 @@ componentId := (world: World@, c: Component): Entity =>
         0
     else:
         info := raw.ecs_get_type_info(world, id)
-        id if info != 0 and @info.size == c.size and @info.alignment == c.alignment
+        id if info != 0 and @info.size == c.size and @info.alignment == c.alignment else 0
 
 lookupRegistration := (world: World@, name: CChar@): Entity throws
     registration.InvalidRegistrationContext,
@@ -146,7 +146,7 @@ lookupComponent := (world: World@, entity: Entity, c: Component): Entity throws
     unless validLayout(c):
         throw registration.InvalidComponentLayout{c.size, c.alignment}
     id := raw.ecs_lookup_child(world, 0, c.name)
-    return checkedLayout(world, id, c)? if id != 0
+    return checkedLayout(world, id, c)? if id != 0 else 0
 
 set := (world: ~World@, entity: Entity, c: Component, value: Void@): Entity throws
     callback.CallbackPanic!,
@@ -199,7 +199,7 @@ get := (world: World@, entity: Entity, c: Component): Void@ throws
     registration.RegistrationNameInUse
 =>
     id := lookupComponent(world, entity, c)?
-    return raw.ecs_get_id(world, entity, id) if id != 0
+    return raw.ecs_get_id(world, entity, id) if id != 0 else 0
 
 require := (world: World@, entity: Entity, c: Component): Void@ throws
     operations.InvalidArgument,
@@ -252,6 +252,8 @@ struct Row:
     columns: Column@
     count: I64
     offset: I64
+    stage: ~World@
+    it: ~raw.ecs_iter_t@
 
 field := (row: Row@, c: Component, writing: Bool): ~Void@ =>
     result: ~Void~@ := 0
@@ -303,7 +305,7 @@ dispatchRows := (it: ~raw.ecs_iter_t@): Void =>
     if ok:
         context := ContextPtr(@it.ctx)
         for n from 0 to @it.count:
-            row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n}
+            row: Row := {@it.entities[n], @it.delta_time, batch.columns, count, n, @it.stage, it}
             @context.action(&row)
 
 release := (context: ~Void@): Void =>
@@ -316,7 +318,7 @@ release := (context: ~Void@): Void =>
 # its access mode, 20 decimal digits, "(self)", separator, and terminator.
 struct QueryText: bytes: ~CChar[termLimit * 40 + 1]
 appendId := (out: ~CChar@, id: Entity): I64 =>
-    n := appendId(out, id / 10) if id >= 10
+    n := appendId(out, id / 10) if id >= 10 else 0
     out[n] = CChar(48 + I64(id % 10))
     return n + 1
 
@@ -329,7 +331,7 @@ queryText := (
     end: ~I64 := 0
     for i from 0 to count:
         c := terms[i].component
-        id := componentId(world, c) if c.name != 0
+        id: Entity := componentId(world, c) if c.name != 0 else 0
         if id == 0:
             throw registration.InvalidSystemTerms{"unregistered or incompatible component"}
         if raw.ecs_has_id(world, id,

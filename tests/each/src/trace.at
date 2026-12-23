@@ -1,0 +1,15 @@
+import * as flecs from "flecs"
+
+pumps: ~Int := 0
+seen: ~I64 := 0
+
+pump := (): Void =>
+    pumps += 1
+
+count := (row: flecs.Row@): Void throws flecs.CallbackFailed =>
+    if not @row.entity or not @row.stage or @row.dt != 0.5:
+        throw flecs.CallbackFailed{"missing row metadata"}
+    seen += 1
+
+group: ~U64 := 0
+scheduled: ~Int := 0

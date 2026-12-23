@@ -1,42 +1,40 @@
 # flecs-at
 
-An alpha At binding for Flecs. A system can borrow components by their At types, and an entity can receive several component values in a single call.
+An At binding for Flecs. Declare a system with the component pointers it uses. Flecs selects the entities and the binding fetches each column once per batch.
 
 ```text
 import * as flecs from "flecs"
 
 struct Position:
-    x: ~CFloat
-    y: ~CFloat
+    x: ~Float
+    y: ~Float
 struct Velocity:
-    x: CFloat
-    y: CFloat
+    x: Float
+    y: Float
 
-position := flecs.component(Position)
-velocity := flecs.component(Velocity)
-
-move := (row: flecs.Row@): Void =>
-    p := flecs.writeAs(row, Position)
-    v := flecs.readAs(row, Velocity)
+move := (row: flecs.Row@, p: ~Position@, v: Velocity@): Void =>
     @p.x += @v.x * @row.dt
     @p.y += @v.y * @row.dt
+
+world := flecs.world()!
+flecs.register(world, flecs.component(Position))?
+flecs.register(world, flecs.component(Velocity))?
+flecs.each(world, "Move", flecs.OnUpdate, "[inout] Position, [in] Velocity", move)!
+
+actor := flecs.entity(world)?
+flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})!
+flecs.progress(world, 0.5)!
+p := flecs.requireComponent(world, actor, Position)?
+ok := @p.x == 12 and @p.y == 19
+flecs.close(world)!
+0 if ok else 1
 ```
 
-Register the descriptions in a world, then pass the function to `onEach`. The terms select entities with both components. Each call to `move` receives the current entity and frame delta. The callback looks up fields by component, so changing term order preserves its behavior.
-
-```text
-world := flecs.world()?
-flecs.register(world, position)?
-flecs.register(world, velocity)?
-terms := [flecs.inOut(position), flecs.input(velocity)]
-system := flecs.onEach(world, "Move", terms, 2, move)?
-```
-
-The example creates an entity at `(10, 20)`, sets its velocity to `(4, -2)`, advances half a second, and checks for `(12, 19)`. [Setup](examples/movement/src/main.at) · [Callback](examples/movement/src/movement.at)
+The [movement example](examples/movement/src/main.at) splits the [callback and components](examples/movement/src/movement.at) into a separate file and closes the world on every exit.
 
 ## Run it
 
-The tested toolchain uses At `aca1fc6` (`atc` and `pat`) and ap `78e72f0`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/aca1fc656623abd85124f8f7c9840d1fd952fbbe) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
+The tested toolchain uses At `a4f4241` (`atc` and `pat`) and ap `78e72f0`. Install the default Flecs SDK from the revision below and put its `flecs.pc` on the pkg-config search path. `ap build` picks up the compiler and linker flags through the package manifest. [At compiler revision](https://github.com/phiblade/at/commit/a4f4241b27614415bbfe517f85b38c71c7f1ddfb) · [Tested Flecs revision](https://github.com/SanderMertens/flecs/tree/7d1bc7d80df5a5ac73a773c5dad87226903aa3f9)
 
 Run `git config --local core.hooksPath .githooks` once in your clone to enable the pre-commit hook. It runs `pat` on fully staged At files and checks the staged version of partially staged files. Keep `pat` on your path. Run `pat src examples tests` to format the full tree.
 
@@ -46,7 +44,10 @@ From this checkout, build and run the example or the integration checks. The nat
 (cd examples/movement && ap build --release && ./bin/main)
 tests/run.sh
 tests/native-errors/run.sh
+tests/objects.sh
 ```
+
+The object check compiles each binding file with `atc -c`, then compiles both suites against the generated interfaces and links them separately. Pass `--release` to `tests/objects.sh` to check optimized objects.
 
 Add the binding to an At project with the package manager. Alias the dependency as `flecs` and use `import * as flecs from "flecs"` in each file that needs it. Commit the resulting `ap.yml` and `ap.lock`. Run `ap install` to restore the pinned binding on another machine.
 
@@ -54,6 +55,36 @@ Add the binding to an At project with the package manager. Alias the dependency 
 ap add phiblade/flecs-at --as flecs
 ap build
 ```
+
+## Typed systems and queries
+
+`each(world, name, phase, terms, visit)!` registers a system. Flecs parses the expression. The binding checks the callback against the compiled query before creating the named system. Use `T@` to read a component and `~T@` to write one. Register each component under its At name with `component(T)`.
+
+A callback takes an optional leading `flecs.Row@`, then one pointer per **data field in query order**. Tags, negations, `[none]` filters and source-less scheduler annotations such as `[out] Projectile()` take no argument. Optional data still takes a pointer, which is null when absent. This allows the same component type to appear twice.
+
+```text
+resolve := (local: ~Position@, parent: Position@, zoom: Zoom@): Void =>
+    if parent:
+        scale := @zoom.n if zoom else 1
+        @local.x += @parent.x * scale
+
+terms: CChar@ := "[inout] Position(self), [in] ?Position(cascade), [in] ?Zoom"
+flecs.each(world, "Resolve", flecs.PostUpdate, terms, resolve)!
+```
+
+The local pointer advances per entity. A shared parent or singleton stays fixed across the batch. A result with only fixed sources runs once and cannot take a row. Add `flecs.Singleton` to a component entity to give it Flecs singleton semantics.
+
+- `@row.entity`, `@row.dt` and `@row.stage` give the current entity, delta time and active stage. Use the stage for operations during iteration. All row and component pointers are borrowed for the call.
+- `matchedTarget(row, 0)` reads the target of a matched pair. Its index counts **all** query fields, including filters. An absent or non-pair field returns zero. For a named variable such as `$target`, use `boundEntity(row, "target")?`.
+- `eachWith(world, name, options, terms, visit)!` takes a `SystemOptions` value with `phase`, `interval` in seconds, `immediate`, `groupBy`, `orderBy` and `compare`. Set `orderBy` to a required component ID and supply a Flecs comparator of type `(Entity, Void@, Entity, Void@): CInt`. A comparator alone orders by entity ID.
+- `task(world, name, phase, visit)!` schedules a zero-argument function without a query.
+- `queryEach(world, query, visit)!` visits an existing query synchronously and releases its iterator on success or failure. The caller owns the query. It can run inside another callback with `@row.stage` and capture the outer row.
+
+Callbacks can be infallible or declare `CallbackFailed`, `CallbackPanic!` or both. Scheduled callbacks deliver failures through `progress` or `run`. A direct `queryEach` delivers them to its caller. Stored callbacks follow At’s native callback lifetime rules. Register them at statically bounded sites and keep captured pointees alive.
+
+A mismatched count, component type or access mode raises `InvalidArgument`. A missing or incompatible registration raises `ComponentNotRegistered`. The typed path supports dense columns. Use [`system`](#fallible-systems) for direct iterator access and sparse fields. The existing `onEach` API still looks up components by descriptor with `readAs` and `writeAs`.
+
+See [the integration examples](tests/each/src/main.at) for relationship queries, nested visits, sorting, grouping, scheduling and failures.
 
 ## Borrow and update components
 
