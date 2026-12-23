@@ -20,7 +20,7 @@ clone := (
     result := raw.ecs_clone(world, dst, src, copyValue)
     if result == 0:
         throw OperationFailed{"ecs_clone", 0}
-    result
+    return result
 
 componentFromDesc := (
     world: ~raw.ecs_world_t@,
@@ -40,7 +40,7 @@ componentFromDesc := (
             "ecs_component_init",
             operations.failureCode("ecs_component_init", operations.lastCode(capture))?
         }
-    result
+    return result
 
 entityFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_entity_desc_t@): raw.ecs_entity_t throws
     OperationFailed,
@@ -57,7 +57,7 @@ entityFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_entity_desc_t@): raw.
             "ecs_entity_init",
             operations.failureCode("ecs_entity_init", operations.lastCode(capture))?
         }
-    result
+    return result
 
 entityString := (
     world: raw.ecs_world_t@,
@@ -68,7 +68,7 @@ entityString := (
     result := raw.ecs_entity_str(world, entity)
     if result == 0:
         throw OperationFailed{"ecs_entity_str", 0}
-    result
+    return result
 
 entityPath := (
     world: raw.ecs_world_t@,
@@ -82,7 +82,7 @@ entityPath := (
     result := raw.ecs_get_path_w_sep(world, parent, child, sep, prefix)
     if result == 0:
         throw OperationFailed{"ecs_get_path_w_sep", 0}
-    result
+    return result
 
 parseId := (
     world: raw.ecs_world_t@,
@@ -93,7 +93,7 @@ parseId := (
     result := raw.ecs_id_from_str(world, expr)
     if result == 0:
         throw operations.InvalidArgument{"ecs_id_from_str"}
-    result
+    return result
 
 idString := (
     world: raw.ecs_world_t@,
@@ -104,7 +104,7 @@ idString := (
     result := raw.ecs_id_str(world, component)
     if result == 0:
         throw OperationFailed{"ecs_id_str", 0}
-    result
+    return result
 
 worldWithArgs := (argc: CInt, argv: ~CChar~@@): ~raw.ecs_world_t@ throws
     operations.InvalidArgument,
@@ -120,10 +120,10 @@ worldWithArgs := (argc: CInt, argv: ~CChar~@@): ~raw.ecs_world_t@ throws
         throw operations.WorldCreationFailed{
             operations.failureCode("ecs_init_w_args", raw.ecs_log_last_error())?
         }
-    unless callback.flecs_at_attach(result):
+    unless callback.attach(result):
         raw.ecs_fini(result)
         throw operations.OutOfMemory{"callback state"}
-    result
+    return result
 
 insertValues := (world: ~raw.ecs_world_t@, values: raw.ecs_value_t@): raw.ecs_entity_t throws
     OperationFailed,
@@ -140,7 +140,7 @@ insertValues := (world: ~raw.ecs_world_t@, values: raw.ecs_value_t@): raw.ecs_en
             "ecs_insert_w_values",
             operations.failureCode("ecs_insert_w_values", operations.lastCode(capture))?
         }
-    result
+    return result
 
 minimalWorld := (): ~raw.ecs_world_t@ throws
     operations.InvalidArgument,
@@ -154,10 +154,10 @@ minimalWorld := (): ~raw.ecs_world_t@ throws
         throw operations.WorldCreationFailed{
             operations.failureCode("ecs_mini", raw.ecs_log_last_error())?
         }
-    unless callback.flecs_at_attach(result):
+    unless callback.attach(result):
         raw.ecs_fini(result)
         throw operations.OutOfMemory{"callback state"}
-    result
+    return result
 
 newLowId := (world: ~raw.ecs_world_t@): raw.ecs_entity_t throws
     OperationFailed,
@@ -168,7 +168,7 @@ newLowId := (world: ~raw.ecs_world_t@): raw.ecs_entity_t throws
     result := raw.ecs_new_low_id(world)
     if result == 0:
         throw OperationFailed{"ecs_new_low_id", 0}
-    result
+    return result
 
 entityWithId := (
     world: ~raw.ecs_world_t@,
@@ -179,7 +179,7 @@ entityWithId := (
     result := raw.ecs_new_w_id(world, component)
     if result == 0:
         throw OperationFailed{"ecs_new_w_id", 0}
-    result
+    return result
 
 entityWithParent := (
     world: ~raw.ecs_world_t@,
@@ -191,7 +191,7 @@ entityWithParent := (
     result := raw.ecs_new_w_parent(world, parent, name)
     if result == 0:
         throw OperationFailed{"ecs_new_w_parent", 0}
-    result
+    return result
 
 entityWithTable := (
     world: ~raw.ecs_world_t@,
@@ -202,7 +202,7 @@ entityWithTable := (
     result := raw.ecs_new_w_table(world, table)
     if result == 0:
         throw OperationFailed{"ecs_new_w_table", 0}
-    result
+    return result
 
 observerFromDesc := (
     world: ~raw.ecs_world_t@,
@@ -222,7 +222,7 @@ observerFromDesc := (
             "ecs_observer_init",
             operations.failureCode("ecs_observer_init", operations.lastCode(capture))?
         }
-    result
+    return result
 
 observerUpdate := (
     world: ~raw.ecs_world_t@,
@@ -243,7 +243,7 @@ observerUpdate := (
             "ecs_observer_update",
             operations.failureCode("ecs_observer_update", operations.lastCode(capture))?
         }
-    result
+    return result
 
 pipelineFromDesc := (
     world: ~raw.ecs_world_t@,
@@ -263,7 +263,7 @@ pipelineFromDesc := (
             "ecs_pipeline_init",
             operations.failureCode("ecs_pipeline_init", operations.lastCode(capture))?
         }
-    result
+    return result
 
 pipelineUpdate := (
     world: ~raw.ecs_world_t@,
@@ -284,7 +284,7 @@ pipelineUpdate := (
             "ecs_pipeline_update",
             operations.failureCode("ecs_pipeline_update", operations.lastCode(capture))?
         }
-    result
+    return result
 
 parseQueryArgs := (
     query: ~raw.ecs_query_t@,
@@ -296,7 +296,7 @@ parseQueryArgs := (
     result := raw.ecs_query_args_parse(query, it, expr)
     if result == 0:
         throw operations.InvalidArgument{"ecs_query_args_parse"}
-    result
+    return result
 
 queryFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_query_desc_t@): ~raw.ecs_query_t@ throws
     OperationFailed,
@@ -313,7 +313,7 @@ queryFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_query_desc_t@): ~raw.e
             "ecs_query_init",
             operations.failureCode("ecs_query_init", operations.lastCode(capture))?
         }
-    result
+    return result
 
 queryPlan := (query: raw.ecs_query_t@): ~CChar@ throws
     OperationFailed,
@@ -324,7 +324,7 @@ queryPlan := (query: raw.ecs_query_t@): ~CChar@ throws
     result := raw.ecs_query_plan(query)
     if result == 0:
         throw OperationFailed{"ecs_query_plan", 0}
-    result
+    return result
 
 queryPlanWithProfile := (
     query: raw.ecs_query_t@,
@@ -337,7 +337,7 @@ queryPlanWithProfile := (
     result := raw.ecs_query_plan_w_profile(query, it)
     if result == 0:
         throw OperationFailed{"ecs_query_plan_w_profile", 0}
-    result
+    return result
 
 queryPlans := (query: raw.ecs_query_t@): ~CChar@ throws
     OperationFailed,
@@ -348,7 +348,7 @@ queryPlans := (query: raw.ecs_query_t@): ~CChar@ throws
     result := raw.ecs_query_plans(query)
     if result == 0:
         throw OperationFailed{"ecs_query_plans", 0}
-    result
+    return result
 
 queryString := (query: raw.ecs_query_t@): ~CChar@ throws
     OperationFailed,
@@ -359,7 +359,7 @@ queryString := (query: raw.ecs_query_t@): ~CChar@ throws
     result := raw.ecs_query_str(query)
     if result == 0:
         throw OperationFailed{"ecs_query_str", 0}
-    result
+    return result
 
 queryUpdate := (
     world: ~raw.ecs_world_t@,
@@ -380,7 +380,7 @@ queryUpdate := (
             "ecs_query_update",
             operations.failureCode("ecs_query_update", operations.lastCode(capture))?
         }
-    result
+    return result
 
 setName := (
     world: ~raw.ecs_world_t@,
@@ -392,7 +392,7 @@ setName := (
     result := raw.ecs_set_name(world, entity, name)
     if result == 0:
         throw OperationFailed{"ecs_set_name", 0}
-    result
+    return result
 
 setSymbol := (
     world: ~raw.ecs_world_t@,
@@ -404,7 +404,7 @@ setSymbol := (
     result := raw.ecs_set_symbol(world, entity, symbol)
     if result == 0:
         throw OperationFailed{"ecs_set_symbol", 0}
-    result
+    return result
 
 newStage := (world: ~raw.ecs_world_t@): ~raw.ecs_world_t@ throws
     OperationFailed,
@@ -415,7 +415,7 @@ newStage := (world: ~raw.ecs_world_t@): ~raw.ecs_world_t@ throws
     result := raw.ecs_stage_new(world)
     if result == 0:
         throw OperationFailed{"ecs_stage_new", 0}
-    result
+    return result
 
 systemFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@): raw.ecs_entity_t throws
     OperationFailed,
@@ -432,7 +432,7 @@ systemFromDesc := (world: ~raw.ecs_world_t@, desc: raw.ecs_system_desc_t@): raw.
             "ecs_system_init",
             operations.failureCode("ecs_system_init", operations.lastCode(capture))?
         }
-    result
+    return result
 
 # Keep the caller's query, phase and ctx. The binding owns only the callback.
 system := (
@@ -461,15 +461,15 @@ system := (
     capture := operations.beginCreation(world, "ecs_system_init")?
     memory: ~Bool := false
     frame: ~callback.flecs_at_frame := {}
-    callback.flecs_at_begin(&frame, world, false)
-    id := callback.flecs_at_system(world, desc, action, &memory)
-    callback.flecs_at_finish(&frame)!
+    callback.begin(&frame, world, false)
+    id := callback.system(world, desc, callback.flecs_at_bind(action), &memory)
+    callback.finish(&frame)!
     if memory:
         throw operations.OutOfMemory{"system callback"}
     if id == 0:
         code := operations.failureCode("ecs_system_init", operations.lastCode(capture))?
         throw OperationFailed{"ecs_system_init", code}
-    id
+    return id
 
 systemUpdate := (
     world: ~raw.ecs_world_t@,
@@ -490,7 +490,7 @@ systemUpdate := (
             "ecs_system_update",
             operations.failureCode("ecs_system_update", operations.lastCode(capture))?
         }
-    result
+    return result
 
 tableAddId := (
     world: ~raw.ecs_world_t@,
@@ -502,7 +502,7 @@ tableAddId := (
     result := raw.ecs_table_add_id(world, table, component)
     if result == 0:
         throw OperationFailed{"ecs_table_add_id", 0}
-    result
+    return result
 
 tableFind := (
     world: ~raw.ecs_world_t@,
@@ -517,7 +517,7 @@ tableFind := (
     result := raw.ecs_table_find(world, ids, idCount)
     if result == 0:
         throw OperationFailed{"ecs_table_find", 0}
-    result
+    return result
 
 tableRemoveId := (
     world: ~raw.ecs_world_t@,
@@ -529,7 +529,7 @@ tableRemoveId := (
     result := raw.ecs_table_remove_id(world, table, component)
     if result == 0:
         throw OperationFailed{"ecs_table_remove_id", 0}
-    result
+    return result
 
 tableString := (
     world: raw.ecs_world_t@,
@@ -540,7 +540,7 @@ tableString := (
     result := raw.ecs_table_str(world, table)
     if result == 0:
         throw OperationFailed{"ecs_table_str", 0}
-    result
+    return result
 
 termString := (
     world: raw.ecs_world_t@,
@@ -551,7 +551,7 @@ termString := (
     result := raw.ecs_term_str(world, term)
     if result == 0:
         throw OperationFailed{"ecs_term_str", 0}
-    result
+    return result
 
 typeString := (
     world: raw.ecs_world_t@,
@@ -562,4 +562,4 @@ typeString := (
     result := raw.ecs_type_str(world, type)
     if result == 0:
         throw OperationFailed{"ecs_type_str", 0}
-    result
+    return result

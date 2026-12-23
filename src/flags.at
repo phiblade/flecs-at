@@ -4,3 +4,10 @@ EcsIterIsValid: U32
 EcsIterProfile: U32
 EcsIdSparse: U32
 EcsIdOnInstantiateInherit: U32
+EcsQueryMatchThis: U32
+EcsSelf: CULongLong
+EcsAnd: CInt
+EcsInOutDefault: CInt
+EcsIn: CInt
+EcsOut: CInt
+EcsSingleton: U64

@@ -17,7 +17,7 @@ check := (): Bool throws
     flecs.WorldCloseFailed, flecs.WorldCreationFailed
 =>
     world := flecs.world()?
-    exercise(world) !: *: flecs.close(world)!
+    return exercise(world) !*: flecs.close(world)!
 
 exercise := (world: ~World@): Bool throws
     flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -35,7 +35,7 @@ exercise := (world: ~World@): Bool throws
     flecs.add(world, e, tag)!
     flecs.remove(world, e, tag)!
     nullDesc := flecs.onEvent(world, flecs.OnSet, 0) ?: flecs.InvalidArgument: 0
-    seen == 1 and nullDesc == 0 and queued(world, e)!
+    return seen == 1 and nullDesc == 0 and queued(world, e)!
 
 struct Payload: value: Int
 
@@ -74,4 +74,4 @@ queued := (world: ~World@, target: flecs.Entity): Bool throws
         flecs.enqueue(stage, &message)!
     flecs.endReadonly(world)!
     flecs.delete(world, observer)!
-    sequence == 12
+    return sequence == 12

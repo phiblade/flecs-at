@@ -7,23 +7,22 @@ moveOnce := (world: ~flecs.World@): Bool throws
     flecs.ComponentNotRegistered, flecs.ComponentSizeMismatch, flecs.EntityCreationFailed,
     flecs.InvalidArgument, flecs.InvalidComponentLayout, flecs.InvalidEntity,
     flecs.InvalidOperation, flecs.InvalidRegistrationContext, flecs.InvalidRegistrationName,
-    flecs.InvalidRegistrationParameter, flecs.InvalidSystemTerms, flecs.MissingComponent,
+    flecs.InvalidRegistrationParameter, flecs.MissingComponent, flecs.OperationFailed,
     flecs.OutOfMemory, flecs.RegistrationFailed, flecs.RegistrationNameInUse,
     flecs.RegistrationOutOfMemory
 =>
     flecs.register(world, position)?
     flecs.register(world, velocity)?
-    terms := [flecs.inOut(position), flecs.input(velocity)]
-    flecs.onEach(world, "Move", terms, 2, move)?
+    terms: CChar@ := "[inout] Position, [in] Velocity"
+    flecs.each(world, "Move", flecs.OnUpdate, terms, move)!
 
     actor := flecs.entity(world)?
     flecs.setAll(world, actor, {Position{10, 20}, Velocity{4, -2}})!
     flecs.progress(world, 0.5)!
 
     p := flecs.requireComponent(world, actor, Position)?
-    @p.x == 12 and @p.y == 19
+    return @p.x == 12 and @p.y == 19
 
 world := flecs.world()?
-ok := moveOnce(world) !:
-    *: flecs.close(world)!
+ok := moveOnce(world) !*: flecs.close(world)!
 0 if ok else 1

@@ -51,7 +51,7 @@ create := (world: ~flecs.World@, state: ~Fixture@): flecs.Entity throws
     flecs.register(world, flecs.component(Body))?
     desc: ~flecs.ObserverDesc := {query = {expr = "Body"}, ctx = state}
     flecs.onFallibleEvent(world, flecs.OnSet, &desc, action)!
-    flecs.entity(world)?
+    return flecs.entity(world)?
 
 setBody := (world: ~flecs.World@, e: flecs.Entity, mode: Int): Int throws
     flecs.ComponentAlignmentMismatch,
@@ -68,7 +68,7 @@ setBody := (world: ~flecs.World@, e: flecs.Entity, mode: Int): Int throws
     flecs.set(world, e, flecs.component(Body), &body) !:
         flecs.CallbackFailed: return 1
         flecs.CallbackPanic: return 2
-    0
+    return 0
 
 count := (it: ~flecs.Iterator@): Void throws flecs.CallbackPanic!, flecs.CallbackFailed =>
     n := ~Int@(@it.ctx)
@@ -112,7 +112,7 @@ exercise := (world: ~flecs.World@, state: ~Fixture@, tickState: ~Tick@): Bool th
     if setBody(world, entity, 0)? != 0:
         return false
     other := flecs.world()?
-    flecs.takeCallbackFailure(other) !: *: flecs.close(other)!
+    flecs.takeCallbackFailure(other) !*: flecs.close(other)!
     pending: ~Bool := false
     flecs.takeCallbackFailure(world) !: flecs.CallbackPanic: pending = true
     flecs.takeCallbackFailure(world)!
@@ -188,7 +188,7 @@ exercise := (world: ~flecs.World@, state: ~Fixture@, tickState: ~Tick@): Bool th
     if expired or @tickState.releases != 1:
         return false
     flecs.progress(world, 0.01)!
-    @tickState.calls == 3 and updates == 3 and cleanups == 6
+    return @tickState.calls == 3 and updates == 3 and cleanups == 6
 
 check := (): Bool throws
     flecs.CallbackPanic!, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -202,5 +202,5 @@ check := (): Bool throws
     state: ~Fixture := {}
     tick: ~Tick := {}
     world := flecs.world()?
-    passed := exercise(world, &state, &tick) !: *: flecs.close(world)!
-    passed and tick.releases == 1
+    passed := exercise(world, &state, &tick) !*: flecs.close(world)!
+    return passed and tick.releases == 1

@@ -11,7 +11,7 @@ struct Failed: message: CChar@
 expect := (ok: Bool, message: CChar@): Bool throws Failed =>
     unless ok:
         throw Failed{message}
-    true
+    return true
 
 inspect := (world: ~World@, owner: Entity, query: ~flecs.Query@): Bool throws
     Failed,
@@ -19,7 +19,7 @@ inspect := (world: ~World@, owner: Entity, query: ~flecs.Query@): Bool throws
     flecs.InvalidOperation
 =>
     cursor: ~flecs.QueryCursor := flecs.cursor(world, query)?
-    readFirst(&cursor, owner) ?: *: flecs.closeCursor(&cursor)
+    return readFirst(&cursor, owner) ?*: flecs.closeCursor(&cursor)
 
 readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool throws
     Failed,
@@ -34,7 +34,7 @@ readFirst := (cursor: ~flecs.QueryCursor@, owner: Entity): Bool throws
         flecs.InvalidOperation: 0
     expect(denied == 0, "read-only query yielded a writable field")?
     # Leave the current batch active to exercise early cleanup.
-    true
+    return true
 
 checkWorld := (world: ~World@): Bool throws
     flecs.CallbackPanic!, Failed, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -64,7 +64,7 @@ checkWorld := (world: ~World@): Bool throws
     expect(flecs.target(world, owner, marker, 0) == 0, "missing target")?
     flecs.setId(world, owner, marker, Marker, &value)!
     q := flecs.query(world, "[in] Marker")?
-    inspect(world, owner, q) ?: *: flecs.closeQuery(q)
+    inspect(world, owner, q) ?*: flecs.closeQuery(q)
     named := flecs.entityPath(world, 0, owner, ".", 0)?
     ok := string.strcmp(named, "Owner") == 0
     flecs.freeString(named)
@@ -83,7 +83,7 @@ checkWorld := (world: ~World@): Bool throws
     flecs.closeQuery(query)
     expect(count.entities == 1, "descriptor query")?
     flecs.quit(world)
-    expect(flecs.shouldQuit(world), "normal quit request")?
+    return expect(flecs.shouldQuit(world), "normal quit request")?
 
 check := (): Bool throws
     flecs.CallbackPanic!, Failed, flecs.CallbackFailed, flecs.ComponentAlignmentMismatch,
@@ -95,4 +95,4 @@ check := (): Bool throws
     flecs.RegistrationOutOfMemory, flecs.WorldCloseFailed, flecs.WorldCreationFailed
 =>
     world := flecs.world()?
-    checkWorld(world) !: *: flecs.close(world)!
+    return checkWorld(world) !*: flecs.close(world)!
